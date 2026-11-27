@@ -36,6 +36,9 @@ from gitlabform.processors.group.group_protected_branches_processor import (
 from gitlabform.processors.group.group_merge_requests_approvals_processor import (
     GroupMergeRequestsApprovalsProcessor,
 )
+from gitlabform.processors.group.group_protected_environments_processor import (
+    GroupProtectedEnvironmentsProcessor,
+)
 
 
 class GroupProcessors(AbstractProcessors):
@@ -53,4 +56,5 @@ class GroupProcessors(AbstractProcessors):
             GroupPushRulesProcessor(gitlab),
             GroupProtectedBranchesProcessor(gitlab, strict),
             GroupMergeRequestsApprovalsProcessor(gitlab),
+            GroupProtectedEnvironmentsProcessor(gitlab),
         ]
