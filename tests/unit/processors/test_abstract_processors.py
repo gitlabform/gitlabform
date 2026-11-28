@@ -1,13 +1,13 @@
 from unittest.mock import MagicMock
 from gitlabform.configuration import Configuration
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.output import EffectiveConfigurationFile
 from gitlabform.processors import AbstractProcessors
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 def test_can_exclude_sections() -> None:
-    mock_gitlab = MagicMock(GitLab)
+    mock_gitlab = MagicMock(PythonGitlab)
     test_config: Configuration = MagicMock(Configuration)
 
     abstract_proccessors = AbstractProcessors(gitlab=mock_gitlab, config=test_config, strict=False)
@@ -39,7 +39,7 @@ def test_can_exclude_sections() -> None:
 
 
 def test_can_process_only_sections() -> None:
-    mock_gitlab = MagicMock(GitLab)
+    mock_gitlab = MagicMock(PythonGitlab)
     test_config: Configuration = MagicMock(Configuration)
 
     abstract_proccessors = AbstractProcessors(gitlab=mock_gitlab, config=test_config, strict=False)

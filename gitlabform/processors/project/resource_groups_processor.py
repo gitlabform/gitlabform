@@ -1,5 +1,5 @@
 from logging import warning, info
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 from gitlab import GitlabGetError, GitlabUpdateError
@@ -7,7 +7,7 @@ from gitlab.v4.objects import Project, ProjectResourceGroup
 
 
 class ResourceGroupsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("resource_groups", gitlab)
 
     def _process_configuration(self, project_and_group: str, configuration: dict):

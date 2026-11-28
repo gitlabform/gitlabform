@@ -6,12 +6,12 @@ from typing import Dict, List
 from gitlab.base import RESTObjectList, RESTObject
 from gitlab.v4.objects import Project, ProjectPipelineSchedule
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class SchedulesProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("schedules", gitlab)
 
     def _process_configuration(self, project_and_group: str, configuration: Dict):

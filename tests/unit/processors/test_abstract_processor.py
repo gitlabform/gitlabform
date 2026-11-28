@@ -1,6 +1,6 @@
 from unittest.mock import MagicMock, patch
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors import AbstractProcessor
 
 
@@ -10,8 +10,7 @@ class _TestableProcessor(AbstractProcessor):
 
 
 def _make_processor(name: str = "test_section") -> _TestableProcessor:
-    with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-        return _TestableProcessor(name, MagicMock(GitLab))
+    return _TestableProcessor(name, MagicMock(PythonGitlab))
 
 
 class TestPrintDiff:
@@ -31,8 +30,7 @@ class TestPrintDiff:
             def _get_current_state(self, project_or_project_and_group):
                 return {"foo": "from-gitlab"}
 
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            processor = CurrentOnlyProcessor("test_section", MagicMock(GitLab))
+        processor = CurrentOnlyProcessor("test_section", MagicMock(PythonGitlab))
 
         with patch("gitlabform.processors.abstract_processor.DifferenceLogger") as logger:
             processor._print_diff("group/project", {"foo": "from-config"}, diff_only_changed=True)
@@ -52,8 +50,7 @@ class TestPrintDiff:
                 received["path"] = project_or_project_and_group
                 return {}
 
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            processor = OverridingProcessor("t", MagicMock(GitLab))
+        processor = OverridingProcessor("t", MagicMock(PythonGitlab))
 
         with patch("gitlabform.processors.abstract_processor.DifferenceLogger"):
             processor._print_diff("group/project", {"cfg": 1}, diff_only_changed=False)
@@ -68,8 +65,7 @@ class TestPrintDiff:
             def _get_desired_state(self, entity_config):
                 return {k: f"cfg:{v}" for k, v in entity_config.items() if k != "meta"}
 
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            processor = NormalizingProcessor("t", MagicMock(GitLab))
+        processor = NormalizingProcessor("t", MagicMock(PythonGitlab))
 
         with patch("gitlabform.processors.abstract_processor.DifferenceLogger") as logger:
             processor._print_diff("group/project", {"foo": "y", "meta": "drop"}, diff_only_changed=False)

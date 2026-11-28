@@ -6,12 +6,12 @@ from gitlab import GitlabGetError, GitlabUpdateError
 from gitlab.v4.objects import Project
 from gql.transport.exceptions import TransportQueryError
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class ProjectSettingsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab, strict: bool):
+    def __init__(self, gitlab: PythonGitlab, strict: bool):
         super().__init__("project_settings", gitlab)
 
     def _get_current_state(self, project_path: str) -> dict:

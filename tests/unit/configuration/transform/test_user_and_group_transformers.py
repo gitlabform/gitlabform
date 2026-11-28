@@ -5,7 +5,7 @@ from gitlabform.configuration.transform import (
     UserTransformer,
     GroupTransformer,
 )
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 
 
 def test__transform_for_merge_request_approvals() -> None:
@@ -29,9 +29,9 @@ def test__transform_for_merge_request_approvals() -> None:
 
     configuration = Configuration(config_string=config_yaml)
 
-    gitlab_mock = MagicMock(GitLab)
-    gitlab_mock._get_group_id = MagicMock(side_effect=[1])
-    gitlab_mock._get_user_id = MagicMock(side_effect=[2])
+    gitlab_mock = MagicMock(PythonGitlab)
+    gitlab_mock.get_group_id = MagicMock(side_effect=[1])
+    gitlab_mock.get_user_id = MagicMock(side_effect=[2])
 
     ut = UserTransformer(gitlab_mock)
     ut.transform(configuration)

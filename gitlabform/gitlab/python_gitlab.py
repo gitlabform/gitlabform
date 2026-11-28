@@ -1,12 +1,14 @@
 import functools
+import re
 from typing import Union, Any, Optional, Dict, List
 
 import gitlab.const
 from gitlab import Gitlab, GitlabGetError, GitlabListError, GraphQL
 from gitlab.base import RESTObject
 from gitlab.v4.objects import Group, Project, User
+from packaging import version
 
-from logging import info
+from logging import info, warning
 
 
 # Extends the python-gitlab class to add convenience wrappers for common functionality used within gitlabform
@@ -52,6 +54,75 @@ class PythonGitlab(Gitlab):
         # Python Gitlab GraphQL interface
         # https://python-gitlab.readthedocs.io/en/stable/api-usage-graphql.html
         self.graphql = graphql
+
+    def log_connection_details(self) -> None:
+        version_info = self._get_version_info()
+        info(
+            f"Connected to GitLab version: {version_info.get('version', 'unknown')} ({version_info.get('revision', 'unknown')}), Enterprise Edition: {version_info.get('enterprise', False)}"
+        )
+
+        if self.is_version_less_than("16"):
+            warning(
+                f"Support for GitLab version {version_info.get('version', 'unknown')} is Deprecated. See Requirements: https://gitlabform.github.io/gitlabform/requirements/"
+            )
+
+        current_user = self._get_current_user()
+        info(f"Connected as: {current_user.get('username', 'unknown')}, admin: {'yes' if self._is_admin() else 'no'}")
+        if not self._is_admin():
+            warning("Connected as non-admin. You may encounter permission issues.")
+
+    @functools.lru_cache()
+    def _get_version_info(self) -> Dict:
+        # the /version endpoint also contains the enterprise flag, unlike python-gitlab's version()
+        version_info = self.http_get("/version")
+        return version_info if isinstance(version_info, dict) else {}
+
+    @property
+    def enterprise(self) -> bool:
+        return bool(self._get_version_info().get("enterprise", False))
+
+    def is_version_at_least(self, min_version: Union[str, version.Version]) -> bool:
+        """
+        Check if GitLab server version is at least the specified version
+
+        Args:
+             min_version: Version string like "15.4.0" or "16.0", or a Version object
+
+        Returns:
+            bool: True if server version is >= min_version, False otherwise
+        """
+        current_version = "0.0.0"
+
+        server_version = self._get_version_info().get("version", "unknown")
+        if server_version != "unknown":
+            sem_ver_regex = r"^\d*\.\d*\.\d*"
+            # Get the pure semantic version from the server version, for example Gitlab will return 18.2.1-ee
+            match = re.search(sem_ver_regex, server_version)
+            if match:
+                current_version = match.group()
+
+        if isinstance(min_version, str):
+            min_version = version.parse(min_version)
+
+        return version.parse(current_version) >= min_version
+
+    def is_version_less_than(self, max_version: Union[str, version.Version]) -> bool:
+        """
+        Check if GitLab server version is less than the specified version
+        Args:
+             max_version: Version string like "15.4.0" or "16.0", or a Version object
+
+        Returns:
+            bool: True if server version is < max_version, False otherwise
+        """
+
+        return not self.is_version_at_least(max_version)
+
+    def get_user_id(self, username: str) -> int:
+        user_id = self.get_user_id_cached(username)
+        if user_id is None:
+            raise GitlabGetError("No users found when searching for username '%s'" % username, 404)
+        return user_id
 
     def get_user_id_cached(self, username) -> int | None:
         """
@@ -149,9 +220,12 @@ class PythonGitlab(Gitlab):
         )
 
     @functools.lru_cache()
-    def _is_admin(self) -> bool:
+    def _get_current_user(self) -> Dict:
         current_user = self.http_get("/user")
-        return isinstance(current_user, dict) and bool(current_user.get("is_admin", False))
+        return current_user if isinstance(current_user, dict) else {}
+
+    def _is_admin(self) -> bool:
+        return bool(self._get_current_user().get("is_admin", False))
 
     #  Uses "LIST" to get a user by username, to get the full User object, call get using the user's id
     @functools.lru_cache()
