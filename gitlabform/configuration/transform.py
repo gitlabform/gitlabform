@@ -6,6 +6,7 @@ from ruamel.yaml.comments import CommentedMap
 from yamlpath import Processor
 from yamlpath.exceptions import YAMLPathException
 from yamlpath.wrappers import ConsolePrinter
+from gitlab import GitlabGetError
 
 from gitlabform import util
 from gitlabform.constants import EXIT_INVALID_INPUT
@@ -69,6 +70,14 @@ class UserTransformer(ConfigurationTransformer):
     def __init__(self, gitlab: PythonGitlab):
         self.gitlab = gitlab
 
+    def _get_user_id(self, user: str) -> int:
+        try:
+            return self.gitlab.get_user_id(user)
+        except GitlabGetError as e:
+            if e.response_code != 404:
+                raise
+            raise GitlabGetError(f"User '{user}' from the config cannot be found in GitLab", 404) from e
+
     def _do_transform(self, configuration: Configuration) -> None:
         logging_args = SimpleNamespace(quiet=False, verbose=False, debug=False)
         log = ConsolePrinter(logging_args)
@@ -81,7 +90,7 @@ class UserTransformer(ConfigurationTransformer):
             ):
                 user = node_coordinate.parent.pop("user")
 
-                node_coordinate.parent["user_id"] = self.gitlab.get_user_id(user)
+                node_coordinate.parent["user_id"] = self._get_user_id(user)
         except YAMLPathException as e:
             # this just means that we haven't found any keys in YAML
             # under the given path
@@ -96,7 +105,7 @@ class UserTransformer(ConfigurationTransformer):
                 user_ids = []
                 users = node_coordinate.parent.pop("users")
                 for user in users:
-                    user_id = self.gitlab.get_user_id(user)
+                    user_id = self._get_user_id(user)
                     user_ids.append(user_id)
                 node_coordinate.parent["user_ids"] = user_ids
         except YAMLPathException as e:
@@ -109,6 +118,14 @@ class GroupTransformer(ConfigurationTransformer):
     def __init__(self, gitlab: PythonGitlab):
         self.gitlab = gitlab
 
+    def _get_group_id(self, group: str) -> int:
+        try:
+            return self.gitlab.get_group_id(group)
+        except GitlabGetError as e:
+            if e.response_code != 404:
+                raise
+            raise GitlabGetError(f"Group '{group}' from the config cannot be found in GitLab", 404) from e
+
     def _do_transform(self, configuration: Configuration) -> None:
         logging_args = SimpleNamespace(quiet=False, verbose=False, debug=False)
         processor = Processor(ConsolePrinter(logging_args), configuration.config)
@@ -119,7 +136,7 @@ class GroupTransformer(ConfigurationTransformer):
                 mustexist=True,
             ):
                 group = node_coordinate.parent.pop("group")
-                node_coordinate.parent["group_id"] = self.gitlab.get_group_id(group)
+                node_coordinate.parent["group_id"] = self._get_group_id(group)
 
         except YAMLPathException as e:
             # this just means that we haven't found any keys in YAML
@@ -134,7 +151,7 @@ class GroupTransformer(ConfigurationTransformer):
                 group_ids = []
                 groups = node_coordinate.parent.pop("groups")
                 for group in groups:
-                    group_id = self.gitlab.get_group_id(group)
+                    group_id = self._get_group_id(group)
                     group_ids.append(group_id)
                 node_coordinate.parent["group_ids"] = group_ids
         except YAMLPathException:

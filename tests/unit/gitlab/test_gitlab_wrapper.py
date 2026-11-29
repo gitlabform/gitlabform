@@ -1,6 +1,7 @@
 import os
 
 import pytest
+import requests
 from unittest.mock import MagicMock, patch
 
 from gitlabform.gitlab import GitlabWrapper
@@ -75,7 +76,7 @@ class TestGitlabWrapperClientKwargs:
 
         # Valid params should be present
         assert call_kwargs["url"] == "https://gitlab.example.com"
-        assert call_kwargs["private_token"] == "test-token"
+        assert call_kwargs["oauth_token"] == "test-token"
         assert call_kwargs["ssl_verify"] is True
         assert call_kwargs["timeout"] == 10
 
@@ -144,8 +145,9 @@ class TestGitlabWrapperClientKwargs:
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
-    def test_token_renamed_to_private_token(self, mock_python_gitlab, mock_graphql):
-        """Test that 'token' config key is renamed to 'private_token' for Gitlab client"""
+    def test_token_is_passed_as_oauth_token(self, mock_python_gitlab, mock_graphql):
+        """Test that 'token' is passed as 'oauth_token', so it is sent as a Bearer token,
+        which GitLab accepts for both personal and OAuth2 access tokens"""
         configuration = configuration_with(
             {
                 "url": "https://gitlab.example.com",
@@ -158,7 +160,25 @@ class TestGitlabWrapperClientKwargs:
         call_kwargs = mock_python_gitlab.call_args.kwargs
 
         assert "token" not in call_kwargs
-        assert call_kwargs["private_token"] == "my-secret-token"
+        assert "private_token" not in call_kwargs
+        assert call_kwargs["oauth_token"] == "my-secret-token"
+
+    @patch("gitlabform.gitlab.GraphQL")
+    def test_requests_send_the_token_as_bearer(self, mock_graphql):
+        """Test that the real python-gitlab client sends the token in the Authorization header"""
+        configuration = configuration_with(
+            {
+                "url": "https://gitlab.example.com",
+                "token": "my-secret-token",
+            }
+        )
+        gl = GitlabWrapper(configuration).get_gitlab()
+
+        request = requests.Request("GET", "https://gitlab.example.com/api/v4/version").prepare()
+        request = gl._auth(request)
+
+        assert request.headers["Authorization"] == "Bearer my-secret-token"
+        assert "PRIVATE-TOKEN" not in request.headers
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
@@ -320,3 +340,30 @@ class TestGitlabWrapperUrlRequired:
 
         with pytest.raises(SystemExit):
             GitlabWrapper(configuration)
+
+    def test_url_that_is_empty_after_normalization_fails_fast(self):
+        configuration = configuration_with({"url": "/", "token": "test-token"})
+
+        with pytest.raises(SystemExit):
+            GitlabWrapper(configuration)
+
+
+class TestGitlabWrapperHeaders:
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
+    def test_user_agent_identifies_gitlabform(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with({"url": "https://gitlab.example.com", "token": "test-token"})
+
+        _ = GitlabWrapper(configuration)
+
+        assert mock_python_gitlab.call_args.kwargs["user_agent"].startswith("GitLabForm/")
+
+    @patch("gitlabform.gitlab.GraphQL")
+    def test_session_sets_no_token_headers(self, mock_graphql):
+        # the auth headers are set by python-gitlab per request, from oauth_token
+        configuration = configuration_with({"url": "https://gitlab.example.com", "token": "test-token"})
+
+        gl = GitlabWrapper(configuration).get_gitlab()
+
+        assert "PRIVATE-TOKEN" not in gl.session.headers
+        assert "Authorization" not in gl.session.headers

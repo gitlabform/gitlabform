@@ -72,6 +72,7 @@ class GitlabWrapper:
         gitlab_config_from_file = configuration.get("gitlab", {})
         gitlab_config = {**default_gitlab_config, **gitlab_config_from_file}
 
+        gitlab_config["url"] = (gitlab_config["url"] or "").rstrip("/")
         if not gitlab_config["url"]:
             # without this python-gitlab would silently default to https://gitlab.com
             # and send the configured token there
@@ -80,7 +81,6 @@ class GitlabWrapper:
                 " or in the GITLAB_URL environment variable."
             )
             sys.exit(EXIT_INVALID_INPUT)
-        gitlab_config["url"] = gitlab_config["url"].rstrip("/")
 
         session = self._create_session(gitlab_config)
 
@@ -91,13 +91,15 @@ class GitlabWrapper:
             # without this list calls use the server default page size of 20;
             # the legacy REST layer always requested pages of 100
             "per_page": 100,
+            # python-gitlab sets this header on every request, overriding any session header
+            "user_agent": f"GitLabForm/{package_version('gitlabform')} (python-gitlab/{package_version('python-gitlab')})",
         }
         renamed_gitlab_kwargs = {
-            # Bandit is used for security scanning and it complains about 'private_token' being
-            # a hardcoded secret. However, in this case we are just renaming a config key
-            # provided by the user to match the parameter name expected by python-gitlab.
-            # Hence, we can safely ignore this code security warning here.
-            "token": "private_token",  # nosec B105
+            # The token can be a personal access token or an OAuth2 access token. GitLab accepts
+            # both as a Bearer token, while it accepts only the first in the PRIVATE-TOKEN header,
+            # so it is passed as python-gitlab's oauth_token, which sends it as a Bearer token.
+            # Bandit complains about this being a hardcoded secret, but it only renames a config key.
+            "token": "oauth_token",  # nosec B105
         }
         extra_gitlab_kwargs = {
             **default_gitlab_kwargs,
@@ -140,16 +142,6 @@ class GitlabWrapper:
         session.verify = gitlab_config["ssl_verify"]
         if not gitlab_config["ssl_verify"]:
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-
-        gitlabform_version = package_version("gitlabform")
-        requests_version = package_version("requests")
-        session.headers.update(
-            {
-                "private-token": gitlab_config["token"],
-                "authorization": f"Bearer {gitlab_config['token']}",
-                "user-agent": f"GitLabForm/{gitlabform_version} (python-requests/{requests_version})",
-            }
-        )
 
         return session
 

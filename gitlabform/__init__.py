@@ -399,9 +399,15 @@ class GitLabForm:
             configuration_transformers = ConfigurationTransformers(gl, self.log_level)
             configuration_transformers.transform(configuration)
         except GitlabGetError as e:
+            if e.response_code != 404:
+                critical(f"Getting the users and groups defined in the config from GitLab failed:\n{e}")
+                sys.exit(EXIT_PROCESSING_ERROR)
             # a user or group named in the config could not be found in GitLab
             critical(f"Invalid config:\n{e.error_message}")
             sys.exit(EXIT_INVALID_INPUT)
+        except (GitlabError, RequestException) as e:
+            critical(f"Getting the users and groups defined in the config from GitLab failed:\n{e}")
+            sys.exit(EXIT_PROCESSING_ERROR)
 
         return gl, configuration
 
