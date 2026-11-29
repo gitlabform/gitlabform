@@ -36,6 +36,7 @@ from dev.release import (
     publish_pypi as run_publish_logic,
     publish_docker as run_docker_push_logic,
     gh_workflow_check as run_gh_workflow_check_logic,
+    gh_release_notes as run_gh_release_notes_logic,
 )
 
 # --- Constant Descriptions for Unification ---
@@ -163,6 +164,15 @@ def _add_release_subcommands(subparsers):
         description="Perform pre-flight validation for GitHub Actions. This command resolves version tags from git history and verifies the integrity of the triggering workflow run.",
     )
 
+    notes = subparsers.add_parser(
+        "gh-release-notes",
+        help="Extract the GitHub release notes from the changelog",
+        description="Extract the changelog section of the given tag, with relative docs links rewritten to the docs site, and report whether the version is a pre-release.",
+    )
+    notes.add_argument("--tag", required=True, help="Tag to release (e.g., v1.2.3)")
+    notes.add_argument("--output", help="File to write the notes to (default: print them)")
+    notes.add_argument("--changelog", type=Path, help="Changelog to read (default: docs/changelog.md of this checkout)")
+
     pypi = subparsers.add_parser(
         "pypi",
         help="Publish the Python package to PyPI",
@@ -184,6 +194,8 @@ def _dispatch_release(args):
     """Executes release logic."""
     if args.command == "gh-workflow-check":
         run_gh_workflow_check_logic(args.extra_args if hasattr(args, "extra_args") else None)
+    elif args.command == "gh-release-notes":
+        run_gh_release_notes_logic(args.tag, args.output, args.changelog)
     elif args.command == "pypi":
         run_publish_logic(args.extra_args)
     elif args.command == "docker":

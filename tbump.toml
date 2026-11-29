@@ -33,7 +33,7 @@ search = 'version = "{current_version}"'
 
 [[before_commit]]
 name = "check changelog"
-cmd = "sed 's/[[:space:]]*$//' docs/changelog.md | grep -qxF '## {new_version}'"
+cmd = "uv run glf-dev release gh-release-notes --tag v{new_version}"
 
 [[before_commit]]
 name = "update lockfile"
