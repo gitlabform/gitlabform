@@ -101,9 +101,6 @@ class GitLabCore:
     def get_configuration(self):
         return self.configuration
 
-    def get_project(self, project_and_group_or_id):
-        return self._make_requests_to_api("projects/%s", project_and_group_or_id)
-
     def is_version_at_least(self, min_version: Union[str, version.Version]) -> bool:
         """
         Check if GitLab server version is at least the specified version
@@ -156,17 +153,6 @@ class GitLabCore:
     def _get_group_id(self, path) -> int:
         group = self._make_requests_to_api("groups/%s?with_projects=false", path, "GET")
         return int(group["id"])
-
-    @functools.lru_cache()
-    def _get_protected_branch_id(self, project_and_group_name, branch) -> int:
-        branch = self._make_requests_to_api("projects/%s/protected_branches/%s", (project_and_group_name, branch))
-        return int(branch["id"])
-
-    @functools.lru_cache()
-    def _get_project_id(self, project_and_group):
-        # This is a NEW workaround for https://github.com/gitlabhq/gitlabhq/issues/8290
-        result = self.get_project(project_and_group)
-        return str(result["id"])
 
     def _make_requests_to_api(
         self,
@@ -316,14 +302,6 @@ class TestRequestFailedException(Exception):
 
 
 class NotFoundException(Exception):
-    pass
-
-
-class TimeoutWaitingForDeletion(Exception):
-    pass
-
-
-class InvalidParametersException(Exception):
     pass
 
 

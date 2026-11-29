@@ -6,6 +6,75 @@ For details on how to migrate between major versions, please refer to the [upgra
 
 ---
 
+## 6.3.4
+
+### Bug Fixes
+
+* consistent enforce, delete key and unshare handling across processors [#1512](https://github.com/gitlabform/gitlabform/pull/1512). ([rickbrouwer](https://github.com/rickbrouwer))
+* show latest stable version in CLI notices [#1511](https://github.com/gitlabform/gitlabform/pull/1511). ([andrew-demb](https://github.com/andrew-demb))
+
+### Build
+
+* remove pip from the final Docker image [#1508](https://github.com/gitlabform/gitlabform/pull/1508). ([rickbrouwer](https://github.com/rickbrouwer))
+* remove unused cli-ui dependency [#1492](https://github.com/gitlabform/gitlabform/pull/1492). ([rickbrouwer](https://github.com/rickbrouwer))
+
+### Dependencies
+
+* Update various dependencies to newer versions.
+
+Thanks to all the contributors of this release!
+
+## 6.3.3
+
+### Dependencies
+
+* Update various dependencies to newer versions.
+
+## 6.3.2
+
+### Refactors
+
+* remove dead code after the python-gitlab migration [#1476](https://github.com/gitlabform/gitlabform/pull/1476). ([rickbrouwer](https://github.com/rickbrouwer))
+
+### Dependencies
+
+* Update various dependencies to newer versions.
+
+Thanks to all the contributors of this release!
+
+## 6.3.1
+
+### Bug Fixes
+
+* keep long configuration values from being wrapped [#1470](https://github.com/gitlabform/gitlabform/pull/1470). ([rrotaru](https://github.com/rrotaru))
+
+### Refactors
+
+* migrate merge requests approval rules processor to python-gitlab [#1459](https://github.com/gitlabform/gitlabform/pull/1459). ([rickbrouwer](https://github.com/rickbrouwer))
+
+### Dependencies
+
+* Update various dependencies to newer versions.
+
+Thanks to all the contributors of this release!
+
+## 6.3.0
+
+### Features
+
+* show diff in dry-run mode for group settings [#1462](https://github.com/gitlabform/gitlabform/pull/1462). ([vetlekise](https://github.com/vetlekise))
+* skip branch protection for non-existent branches [#1457](https://github.com/gitlabform/gitlabform/pull/1457). ([amimas](https://github.com/amimas))
+
+### Refactors
+
+* migrate protected environments processor to python-gitlab [#1438](https://github.com/gitlabform/gitlabform/pull/1438). ([rickbrouwer](https://github.com/rickbrouwer))
+
+### Dependencies
+
+* Update various dependencies to newer versions.
+
+Thanks to all the contributors of this release!
+
 ## 6.2.4
 
 ### Performance
