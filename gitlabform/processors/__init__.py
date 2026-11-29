@@ -28,20 +28,20 @@ class AbstractProcessors(ABC):
         exclude_sections: List[str],
     ) -> int:
         """
-        :return: number of processors that were run
+        :return: number of sections that were processed
         """
         processed = 0
         for processor in self.processors:
             if processor.configuration_name not in exclude_sections:
                 if only_sections == "all" or processor.configuration_name in only_sections:
-                    processor.process(
+                    if processor.process(
                         entity_reference,
                         configuration,
                         dry_run,
                         diff_only_changed,
                         effective_configuration,
-                    )
-                    processed += 1
+                    ):
+                        processed += 1
                 else:
                     info(f"Skipping section '{processor.configuration_name}' - not in --only-sections list.")
             else:
