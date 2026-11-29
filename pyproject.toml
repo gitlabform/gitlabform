@@ -59,7 +59,7 @@ dev = [
 test = [
     "coverage==7.17.0",
     "cryptography==50.0.2",
-    "pytest==9.1.1",
+    "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-rerunfailures==16.7",
     "xkcdpass==1.30.0",
@@ -69,10 +69,10 @@ lint = [
     "bandit==1.9.4",
     "black==26.10.1",
     "codespell==2.4.3",
-    "mypy==2.4.0",
+    "mypy==2.4.1",
     "mypy-extensions==1.1.0",
-    "ruff==0.17.2",
-    "types-requests==2.33.0.20261006",
+    "ruff==0.17.3",
+    "types-requests==2.33.0.20261030",
 ]
 # Documentation generation stack.
 docs = [
