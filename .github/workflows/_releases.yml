@@ -98,13 +98,18 @@ jobs:
     steps:
       # The tooling comes from the workflow's own ref, so that tags older than
       # the tooling can still be released. Only the changelog comes from the tag.
+      # No step in this job needs git credentials, so they are not left on disk
+      # for the dependency install below.
       - name: Checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Checkout changelog of the release tag
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.prep-release.outputs.semver_tag }}
           path: release-tag
+          persist-credentials: false
           sparse-checkout: docs/changelog.md
           sparse-checkout-cone-mode: false
       - name: Configure uv environment
