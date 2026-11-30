@@ -101,17 +101,41 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      # The tooling comes from the workflow's own ref, so that tags older than
+      # the tooling can still be released. The changelog and the package that the
+      # SBOM describes come from the tag.
+      # No step in this job needs git credentials, so they are not left on disk
+      # for the dependency installs below.
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          persist-credentials: false
+      - name: Checkout the release tag
+        uses: actions/checkout@v7
+        with:
           ref: ${{ needs.prep-release.outputs.semver_tag }}
+          path: release-tag
+          persist-credentials: false
       - name: Configure uv environment
         uses: ./.github/actions/setup-uv-local
         with:
           python-version: "3.14"
-      # Clean virtualenv with the package and its locked runtime dependencies, so the SBOM
-      # covers exactly that set and nothing else
+      # Release notes are the `## <version>` changelog section, with relative
+      # docs links rewritten to the docs site.
+      - name: Extract release notes from changelog
+        id: notes
+        env:
+          TAG: ${{ needs.prep-release.outputs.semver_tag }}
+        run: >-
+          uv run --frozen --no-dev glf-dev release gh-release-notes
+          --tag "$TAG"
+          --changelog release-tag/docs/changelog.md
+          --output release-notes.md
+      # Clean virtualenv with the tagged package and its locked runtime dependencies, so the
+      # SBOM covers exactly that set and nothing else. It is separate from the virtualenv of
+      # the tooling above.
       - name: Install package with runtime dependencies
+        working-directory: release-tag
         run: uv sync --frozen --no-dev --no-editable
       # Version without the "v" tag prefix, like PyPI and Docker. The syft config makes
       # gitlabform the root component of the SBOM instead of the scanned directory.
@@ -125,7 +149,7 @@ jobs:
       - name: Generate SBOM
         uses: anchore/sbom-action@v0
         with:
-          path: .venv/lib
+          path: release-tag/.venv/lib
           config: syft-config.yaml
           format: cyclonedx-json
           output-file: ${{ env.SBOM_FILE }}
@@ -149,13 +173,14 @@ jobs:
         with:
           tag: ${{ needs.prep-release.outputs.semver_tag }}
           name: ${{ needs.prep-release.outputs.semver_tag }}
-          body: "(this is a placeholder, it will be replaced with a changelog contents)"
+          bodyFile: release-notes.md
+          prerelease: ${{ steps.notes.outputs.prerelease }}
           token: ${{ secrets.GITHUB_TOKEN }}
           artifacts: ${{ env.SBOM_FILE }}
           artifactContentType: application/vnd.cyclonedx+json
           artifactErrorsFailBuild: true
           # On a rerun the release already exists: replace the SBOM asset but keep the
-          # release body (the changelog is pasted in by hand), name, draft and prerelease state
+          # release body, name, draft and prerelease state, which may have been edited by hand
           allowUpdates: true
           replacesArtifacts: true
           omitBodyDuringUpdate: true
@@ -285,7 +310,8 @@ jobs:
             arch="${platform#linux/}"
             docker buildx imagetools inspect "$IMAGE" \
               --format "{{ json (index .SBOM \"${platform}\").SPDX }}" > "sbom-${arch}.spdx.json"
-            test -s "sbom-${arch}.spdx.json"
+            # A platform without an SBOM renders as "null", which is not an empty file
+            jq -e '.spdxVersion' "sbom-${arch}.spdx.json" > /dev/null
             digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{ json .Manifest }}' \
               | jq -r --arg a "$arch" '.manifests[] | select(.platform.architecture == $a) | .digest')
             test -n "$digest"
