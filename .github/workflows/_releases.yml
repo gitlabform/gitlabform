@@ -137,22 +137,23 @@ jobs:
       - name: Install package with runtime dependencies
         working-directory: release-tag
         run: uv sync --frozen --no-dev --no-editable
-      # Version without the "v" tag prefix, like PyPI and Docker. The syft config makes
-      # gitlabform the root component of the SBOM instead of the scanned directory.
+      # The syft config makes gitlabform the root component of the SBOM instead of the
+      # scanned directory
       - name: Prepare SBOM metadata
+        id: sbom
         env:
           TAG: ${{ needs.prep-release.outputs.semver_tag }}
-        run: |
-          VERSION="${TAG#v}"
-          echo "SBOM_FILE=gitlabform-${VERSION}.cdx.json" >> "$GITHUB_ENV"
-          printf 'source:\n  name: gitlabform\n  version: "%s"\n' "$VERSION" > syft-config.yaml
+        run: >-
+          uv run --frozen --no-dev glf-dev release sbom-metadata
+          --tag "$TAG"
+          --config syft-config.yaml
       - name: Generate SBOM
         uses: anchore/sbom-action@v0
         with:
           path: release-tag/.venv/lib
           config: syft-config.yaml
           format: cyclonedx-json
-          output-file: ${{ env.SBOM_FILE }}
+          output-file: ${{ steps.sbom.outputs.file }}
           upload-artifact: false
           upload-release-assets: false
       - name: Download built package
@@ -167,7 +168,7 @@ jobs:
         uses: actions/attest@v4
         with:
           subject-path: dist/*
-          sbom-path: ${{ env.SBOM_FILE }}
+          sbom-path: ${{ steps.sbom.outputs.file }}
       - name: Create release in GitHub
         uses: ncipollo/release-action@v1
         with:
@@ -176,7 +177,7 @@ jobs:
           bodyFile: release-notes.md
           prerelease: ${{ steps.notes.outputs.prerelease }}
           token: ${{ secrets.GITHUB_TOKEN }}
-          artifacts: ${{ env.SBOM_FILE }}
+          artifacts: ${{ steps.sbom.outputs.file }}
           artifactContentType: application/vnd.cyclonedx+json
           artifactErrorsFailBuild: true
           # On a rerun the release already exists: replace the SBOM asset but keep the
@@ -202,11 +203,13 @@ jobs:
     permissions:
       id-token: write  # IMPORTANT: this permission is mandatory for trusted publishing
     steps:
+      # Only the tooling is needed here, the package comes from the build artifact. It is
+      # taken from the workflow's own ref, so that tags older than the tooling can still
+      # be released.
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ needs.prep-release.outputs.semver_tag }}
-          fetch-depth: 2
+          persist-credentials: false
       - name: Configure uv environment
         uses: ./.github/actions/setup-uv-local
         with:
@@ -245,10 +248,29 @@ jobs:
     steps:
       # TODO: In a separate PR, optimize docker image build to consume the built package artifact
       # (package-dist) instead of copying and rebuilding from source if applicable.
+      # No step in this job needs git credentials, so they are not left on disk for the
+      # dependency install below
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.prep-release.outputs.semver_tag }}
+          persist-credentials: false
+      # The tooling comes from the workflow's own ref, so that tags older than the tooling can
+      # still be released. It is installed before the registry login and the push, so that a
+      # failing install cannot leave image tags without their attestations. The Dockerfile
+      # copies named paths only, so the checkout does not end up in the image.
+      - name: Checkout release tooling
+        uses: actions/checkout@v7
+        with:
+          path: tooling
+          persist-credentials: false
+      - name: Configure uv environment
+        uses: ./tooling/.github/actions/setup-uv-local
+        with:
+          python-version: "3.14"
+      - name: Install release tooling
+        working-directory: tooling
+        run: uv sync --frozen --no-dev
       - name: Docker metadata
         id: metadata
         uses: docker/metadata-action@v6
@@ -300,23 +322,19 @@ jobs:
           push-to-registry: true
           create-storage-record: false
       # Reuse the SPDX SBOM that buildx made per platform, and attest each one against the
-      # digest of the platform manifest it describes
+      # digest of the platform manifest it describes. Fails when the index has a platform
+      # that is not listed here, so that a new platform cannot ship without an attest step.
       - name: Extract the platform SBOMs from the image index
         id: sboms
         env:
           IMAGE: ghcr.io/gitlabform/gitlabform@${{ steps.build.outputs.digest }}
-        run: |
-          for platform in linux/amd64 linux/arm64; do
-            arch="${platform#linux/}"
-            docker buildx imagetools inspect "$IMAGE" \
-              --format "{{ json (index .SBOM \"${platform}\").SPDX }}" > "sbom-${arch}.spdx.json"
-            # A platform without an SBOM renders as "null", which is not an empty file
-            jq -e '.spdxVersion' "sbom-${arch}.spdx.json" > /dev/null
-            digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{ json .Manifest }}' \
-              | jq -r --arg a "$arch" '.manifests[] | select(.platform.architecture == $a) | .digest')
-            test -n "$digest"
-            echo "${arch}=${digest}" >> "$GITHUB_OUTPUT"
-          done
+        working-directory: tooling
+        run: >-
+          uv run --no-sync glf-dev release image-sboms
+          --image "$IMAGE"
+          --platform linux/amd64
+          --platform linux/arm64
+          --output-dir "$GITHUB_WORKSPACE"
       - name: Attest the SBOM of the linux/amd64 image
         uses: actions/attest@v4
         with:
