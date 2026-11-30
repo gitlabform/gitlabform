@@ -30,14 +30,17 @@ class AbstractProcessor(ABC):
         dry_run: bool,
         diff_only_changed: bool,
         effective_configuration: EffectiveConfigurationFile,
-    ):
+    ) -> bool:
+        """
+        :return: True if the section was processed, False if it was skipped
+        """
         if self._section_is_in_config(configuration):
             if configuration.get(f"{self.configuration_name}|skip"):
                 info(f"Skipping section '{self.configuration_name}' - explicitly configured to do so.")
-                return
+                return False
             elif configuration.get("project|archive") and self.configuration_name != "project":
                 info(f"Skipping section '{self.configuration_name}' - it is configured to be archived.")
-                return
+                return False
 
             if dry_run:
                 info(f"Processing section '{self.configuration_name}' in dry-run mode.")
@@ -64,8 +67,10 @@ class AbstractProcessor(ABC):
                 self.configuration_name,
                 configuration.get(self.configuration_name),
             )
+            return True
         else:
             info(f"Skipping section '{self.configuration_name}' - not in config.")
+            return False
 
     def _section_is_in_config(self, configuration: dict):
         return self.configuration_name in configuration
