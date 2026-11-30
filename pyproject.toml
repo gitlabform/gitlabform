@@ -10,7 +10,7 @@ packages = ["gitlabform"]
 
 [project]
 name = "gitlabform"
-version = "6.3.4"
+version = "6.3.5"
 requires-python = ">=3.12.0"
 authors = [{ name = "Greg Dubicki and Contributors" }]
 description = "🏗 Specialized configuration as a code tool for GitLab projects, groups and more using hierarchical configuration written in YAML"
@@ -36,8 +36,8 @@ dependencies = [
     "luddite==1.0.4",
     "markupsafe==3.0.4",
     "mergedeep==1.3.4",
-    "packaging==26.3",
-    "python-gitlab[graphql]==8.6.0",
+    "packaging==26.4",
+    "python-gitlab[graphql]==9.0.0",
     "requests==2.34.2",
     "rich==15.0.0",
     "ruamel.yaml==0.19.1",
@@ -52,14 +52,14 @@ dev = [
     { include-group = "lint" },
     { include-group = "docs" },
     { include-group = "release" },
-    "commitizen==4.19.2",
-    "prek==0.5.7",
+    "commitizen==4.19.3",
+    "prek==0.5.9",
 ]
 # Minimum set of dependencies required to execute the test suite.
 test = [
     "coverage==7.17.0",
     "cryptography==50.0.2",
-    "pytest==9.1.1",
+    "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-rerunfailures==16.7",
     "xkcdpass==1.30.0",
@@ -69,15 +69,15 @@ lint = [
     "bandit==1.9.4",
     "black==26.10.1",
     "codespell==2.4.3",
-    "mypy==2.4.0",
+    "mypy==2.4.1",
     "mypy-extensions==1.1.0",
-    "ruff==0.17.2",
-    "types-requests==2.33.0.20261006",
+    "ruff==0.17.3",
+    "types-requests==2.33.0.20261030",
 ]
 # Documentation generation stack.
 docs = [
     "markdown==3.11.2",
-    "zensical==0.0.71",
+    "zensical==0.0.73",
     "pygments==2.21.0",
     "pymdown-extensions==12.3",
 ]
