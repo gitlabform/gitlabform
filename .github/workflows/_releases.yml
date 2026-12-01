@@ -95,23 +95,27 @@ jobs:
     needs:
       - prep-release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # Sigstore signing and the GitHub attestation store
+      id-token: write
+      attestations: write
     steps:
       # The tooling comes from the workflow's own ref, so that tags older than
-      # the tooling can still be released. Only the changelog comes from the tag.
+      # the tooling can still be released. The changelog and the package that the
+      # SBOM describes come from the tag.
       # No step in this job needs git credentials, so they are not left on disk
-      # for the dependency install below.
+      # for the dependency installs below.
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Checkout changelog of the release tag
+      - name: Checkout the release tag
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.prep-release.outputs.semver_tag }}
           path: release-tag
           persist-credentials: false
-          sparse-checkout: docs/changelog.md
-          sparse-checkout-cone-mode: false
       - name: Configure uv environment
         uses: ./.github/actions/setup-uv-local
         with:
@@ -127,6 +131,44 @@ jobs:
           --tag "$TAG"
           --changelog release-tag/docs/changelog.md
           --output release-notes.md
+      # Clean virtualenv with the tagged package and its locked runtime dependencies, so the
+      # SBOM covers exactly that set and nothing else. It is separate from the virtualenv of
+      # the tooling above.
+      - name: Install package with runtime dependencies
+        working-directory: release-tag
+        run: uv sync --frozen --no-dev --no-editable
+      # The syft config makes gitlabform the root component of the SBOM instead of the
+      # scanned directory
+      - name: Prepare SBOM metadata
+        id: sbom
+        env:
+          TAG: ${{ needs.prep-release.outputs.semver_tag }}
+        run: >-
+          uv run --frozen --no-dev glf-dev release sbom-metadata
+          --tag "$TAG"
+          --config syft-config.yaml
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: release-tag/.venv/lib
+          config: syft-config.yaml
+          format: cyclonedx-json
+          output-file: ${{ steps.sbom.outputs.file }}
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Download built package
+        uses: actions/download-artifact@v8
+        with:
+          run-id: ${{ needs.prep-release.outputs.target_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          name: package-dist
+          path: dist
+      # Signed statement that this SBOM describes the published wheel and sdist
+      - name: Attest the SBOM of the package
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/*
+          sbom-path: ${{ steps.sbom.outputs.file }}
       - name: Create release in GitHub
         uses: ncipollo/release-action@v1
         with:
@@ -135,12 +177,25 @@ jobs:
           bodyFile: release-notes.md
           prerelease: ${{ steps.notes.outputs.prerelease }}
           token: ${{ secrets.GITHUB_TOKEN }}
+          artifacts: ${{ steps.sbom.outputs.file }}
+          artifactContentType: application/vnd.cyclonedx+json
+          artifactErrorsFailBuild: true
+          # On a rerun the release already exists: replace the SBOM asset but keep the
+          # release body, name, draft and prerelease state, which may have been edited by hand
+          allowUpdates: true
+          replacesArtifacts: true
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          omitDraftDuringUpdate: true
+          omitPrereleaseDuringUpdate: true
 
   publish-to-pypi:
     name: Publish PyPI
     if: ${{ needs.prep-release.outputs.is_valid_release == 'true' }}
     needs:
       - prep-release
+      # Publishing to PyPI cannot be undone, so it waits for the GitHub release and its SBOM
+      - publish-to-github
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -148,11 +203,13 @@ jobs:
     permissions:
       id-token: write  # IMPORTANT: this permission is mandatory for trusted publishing
     steps:
+      # Only the tooling is needed here, the package comes from the build artifact. It is
+      # taken from the workflow's own ref, so that tags older than the tooling can still
+      # be released.
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ needs.prep-release.outputs.semver_tag }}
-          fetch-depth: 2
+          persist-credentials: false
       - name: Configure uv environment
         uses: ./.github/actions/setup-uv-local
         with:
@@ -167,6 +224,10 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           name: package-dist
           path: dist
+      # Writes <dist>.publish.attestation files, which uv publish uploads along with the files
+      - name: Sign the package (PEP 740 attestations)
+        run: |
+          uv run --no-sync pypi-attestations sign dist/*.whl dist/*.tar.gz
       - name: Publish to PyPI
         run: |
           uv run --no-sync glf-dev release pypi
@@ -178,13 +239,38 @@ jobs:
       - prep-release
       - publish-to-pypi
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      # Sigstore signing and the GitHub attestation store
+      id-token: write
+      attestations: write
     steps:
       # TODO: In a separate PR, optimize docker image build to consume the built package artifact
       # (package-dist) instead of copying and rebuilding from source if applicable.
+      # No step in this job needs git credentials, so they are not left on disk for the
+      # dependency install below
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.prep-release.outputs.semver_tag }}
+          persist-credentials: false
+      # The tooling comes from the workflow's own ref, so that tags older than the tooling can
+      # still be released. It is installed before the registry login and the push, so that a
+      # failing install cannot leave image tags without their attestations. The Dockerfile
+      # copies named paths only, so the checkout does not end up in the image.
+      - name: Checkout release tooling
+        uses: actions/checkout@v7
+        with:
+          path: tooling
+          persist-credentials: false
+      - name: Configure uv environment
+        uses: ./tooling/.github/actions/setup-uv-local
+        with:
+          python-version: "3.14"
+      - name: Install release tooling
+        working-directory: tooling
+        run: uv sync --frozen --no-dev
       - name: Docker metadata
         id: metadata
         uses: docker/metadata-action@v6
@@ -213,6 +299,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       # Docker image will use UV internally and builds the image from the Codebase at the current tag, rather than downloding from PyPi
       - name: Publish image to registries
+        id: build
         uses: docker/build-push-action@v7
         with:
           push: true
@@ -221,3 +308,46 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.metadata.outputs.tags }}
           labels: ${{ steps.metadata.outputs.labels }}
+          # Attach an SBOM and full build provenance to the image index in GHCR
+          sbom: true
+          provenance: mode=max
+      # The buildx attestations above are unsigned. The steps below add Sigstore-signed ones,
+      # pushed next to the image and stored on GitHub. Storage records are a separate feature
+      # that needs the artifact-metadata permission, so they are off.
+      - name: Attest build provenance of the image
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ghcr.io/gitlabform/gitlabform
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
+      # Reuse the SPDX SBOM that buildx made per platform, and attest each one against the
+      # digest of the platform manifest it describes. Fails when the index has a platform
+      # that is not listed here, so that a new platform cannot ship without an attest step.
+      - name: Extract the platform SBOMs from the image index
+        id: sboms
+        env:
+          IMAGE: ghcr.io/gitlabform/gitlabform@${{ steps.build.outputs.digest }}
+        working-directory: tooling
+        run: >-
+          uv run --no-sync glf-dev release image-sboms
+          --image "$IMAGE"
+          --platform linux/amd64
+          --platform linux/arm64
+          --output-dir "$GITHUB_WORKSPACE"
+      - name: Attest the SBOM of the linux/amd64 image
+        uses: actions/attest@v4
+        with:
+          subject-name: ghcr.io/gitlabform/gitlabform
+          subject-digest: ${{ steps.sboms.outputs.amd64 }}
+          sbom-path: sbom-amd64.spdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the SBOM of the linux/arm64 image
+        uses: actions/attest@v4
+        with:
+          subject-name: ghcr.io/gitlabform/gitlabform
+          subject-digest: ${{ steps.sboms.outputs.arm64 }}
+          sbom-path: sbom-arm64.spdx.json
+          push-to-registry: true
+          create-storage-record: false

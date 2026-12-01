@@ -37,6 +37,8 @@ from dev.release import (
     publish_docker as run_docker_push_logic,
     gh_workflow_check as run_gh_workflow_check_logic,
     gh_release_notes as run_gh_release_notes_logic,
+    sbom_metadata as run_sbom_metadata_logic,
+    image_sboms as run_image_sboms_logic,
 )
 
 # --- Constant Descriptions for Unification ---
@@ -173,6 +175,31 @@ def _add_release_subcommands(subparsers):
     notes.add_argument("--output", help="File to write the notes to (default: print them)")
     notes.add_argument("--changelog", type=Path, help="Changelog to read (default: docs/changelog.md of this checkout)")
 
+    sbom = subparsers.add_parser(
+        "sbom-metadata",
+        help="Prepare the syft config and file name of the release SBOM",
+        description="Write the syft config that makes gitlabform, at the version of the given tag, the root component of the SBOM, and report the SBOM file name.",
+    )
+    sbom.add_argument("--tag", required=True, help="Tag to release (e.g., v1.2.3)")
+    sbom.add_argument("--config", required=True, help="File to write the syft config to")
+
+    image_sboms = subparsers.add_parser(
+        "image-sboms",
+        help="Extract the per-platform SBOMs of a pushed Docker image",
+        description="Extract the SPDX SBOM that buildx attached to each platform of an image index, and report the digest of the platform manifest each one describes.",
+    )
+    image_sboms.add_argument(
+        "--image", required=True, help="Image index to inspect (e.g., ghcr.io/org/name@sha256:...)"
+    )
+    image_sboms.add_argument(
+        "--platform",
+        dest="platforms",
+        action="append",
+        required=True,
+        help="Platform the index must contain (e.g., linux/amd64). Repeat for each platform.",
+    )
+    image_sboms.add_argument("--output-dir", type=Path, help="Directory to write the SBOMs to (default: current)")
+
     pypi = subparsers.add_parser(
         "pypi",
         help="Publish the Python package to PyPI",
@@ -196,6 +223,10 @@ def _dispatch_release(args):
         run_gh_workflow_check_logic(args.extra_args if hasattr(args, "extra_args") else None)
     elif args.command == "gh-release-notes":
         run_gh_release_notes_logic(args.tag, args.output, args.changelog)
+    elif args.command == "sbom-metadata":
+        run_sbom_metadata_logic(args.tag, args.config)
+    elif args.command == "image-sboms":
+        run_image_sboms_logic(args.image, args.platforms, args.output_dir)
     elif args.command == "pypi":
         run_publish_logic(args.extra_args)
     elif args.command == "docker":
