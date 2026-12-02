@@ -383,3 +383,30 @@ class TestProjectPullMirrorProcessor:
         assert self._diff({"enabled": True})[1] == {}
         assert self._diff({"url": MIRROR_URL})[1] == {}
         assert self._diff(None)[1] == {}
+
+    def test_diff_shows_no_url_change_with_separate_auth_attributes(self):
+        # GitLab adds the masked credentials to the URL it returns
+        self._project(self._existing_mirror())
+
+        current, desired = self._diff(
+            {"url": "https://example.com/some/repo.git", "auth_user": "user", "auth_password": "token"}
+        )
+
+        assert desired == {"url": MASKED_MIRROR_URL}
+        assert current["url"] == MASKED_MIRROR_URL
+
+    def test_diff_shows_no_url_change_with_at_sign_in_path(self):
+        url = "https://example.com/user@name/repo.git"
+        self._project(self._existing_mirror(url=url))
+
+        _, desired = self._diff({"url": url})
+
+        assert desired == {"url": url}
+
+    def test_diff_shows_url_change_for_other_repository(self):
+        self._project(self._existing_mirror())
+
+        current, desired = self._diff({"url": "https://user:token@example.com/other/repo.git"})
+
+        assert current["url"] == MASKED_MIRROR_URL
+        assert desired == {"url": "https://*****:*****@example.com/other/repo.git"}

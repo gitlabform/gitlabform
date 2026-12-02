@@ -187,6 +187,11 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
                 desired.pop("auth_user", None)
                 desired.pop("auth_password", None)
             current = self._null_as_false(current, desired)
+            config_url = (entity_config or {}).get("url")
+            if config_url and normalize_mirror_url_for_comparison(config_url) == normalize_mirror_url_for_comparison(
+                current.get("url") or ""
+            ):
+                desired["url"] = current["url"]
         elif not desired.get("enabled") or "url" not in desired:
             # nothing is created in these cases
             desired = {}
