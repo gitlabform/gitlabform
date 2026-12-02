@@ -107,6 +107,25 @@ class TestProjectPullMirrorProcessor:
         project.pull_mirror.start.assert_not_called()
         assert "Skip configuring pull mirror" in caplog.text
 
+    def test_no_create_without_enabled_when_mirror_does_not_exist(self, caplog):
+        # GitLab leaves such a mirror disabled, so it would be re-created on every run
+        project = self._project(None)
+
+        with caplog.at_level("WARNING"):
+            self._process({"url": MIRROR_URL, "force_pull": True})
+
+        project.pull_mirror.create.assert_not_called()
+        project.pull_mirror.start.assert_not_called()
+        assert "'enabled: true' is not set" in caplog.text
+
+    def test_update_without_enabled_when_mirror_exists(self):
+        project = self._project(self._existing_mirror(mirror_trigger_builds=False))
+        config = {"url": MIRROR_URL, "mirror_trigger_builds": True}
+
+        self._process(config)
+
+        project.pull_mirror.update.assert_called_once_with(new_data=config)
+
     def test_get_404_is_treated_as_no_mirror(self):
         project = self._project(None)
         project.pull_mirror.get.side_effect = GitlabGetError("404 Not Found", response_code=404)
@@ -362,4 +381,5 @@ class TestProjectPullMirrorProcessor:
 
         assert self._diff({"url": MIRROR_URL, "enabled": False})[1] == {}
         assert self._diff({"enabled": True})[1] == {}
+        assert self._diff({"url": MIRROR_URL})[1] == {}
         assert self._diff(None)[1] == {}

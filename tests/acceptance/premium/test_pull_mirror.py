@@ -188,7 +188,7 @@ class TestProjectPullMirrorProcessor:
             project.pull_mirror.get()
         assert "not mirrored" in str(e.value)
 
-    def test_pull_mirror_url_without_enabled_is_idempotent(
+    def test_pull_mirror_url_without_enabled_is_not_created(
         self, project_for_function: Project, mirror_source_url: str, caplog
     ) -> None:
         project = project_for_function
@@ -199,13 +199,14 @@ class TestProjectPullMirrorProcessor:
               url: {mirror_source_url}
         """
 
-        run_gitlabform(config, project.path_with_namespace)
-
         with caplog.at_level(logging.INFO):
             run_gitlabform(config, project.path_with_namespace)
 
+        assert "'enabled: true' is not set" in caplog.text
         assert "Creating pull mirror" not in caplog.text
-        assert "Pull mirror remains unchanged" in caplog.text
+        with pytest.raises(GitlabGetError) as e:
+            project.pull_mirror.get()
+        assert "not mirrored" in str(e.value)
 
     def test_pull_mirror_separate_auth_attributes_are_unchanged(
         self,

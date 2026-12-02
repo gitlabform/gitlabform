@@ -68,12 +68,15 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
             elif mirror_payload.get("enabled") is False:
                 # GitLab reports a disabled pull mirror as not mirrored
                 info("Skip configuring pull mirror, because it doesn't exist and 'enabled' is false")
-            elif "url" in mirror_payload:
+            elif "url" not in mirror_payload:
+                info("Skip configuring pull mirror, because it doesn't exist and no 'url' is set")
+            elif not mirror_payload.get("enabled"):
+                # GitLab leaves a new pull mirror disabled without it
+                warning("Skip configuring pull mirror, because it doesn't exist and 'enabled: true' is not set")
+            else:
                 mirror_in_gitlab = self._create_new_mirror(project, mirror_payload)
                 if not mirror_in_gitlab:
                     failed_action = "creation"
-            else:
-                info("Skip configuring pull mirror, because it doesn't exist and no 'url' is set")
 
         if force_pull:
             if failed_action:
@@ -184,7 +187,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
                 desired.pop("auth_user", None)
                 desired.pop("auth_password", None)
             current = self._null_as_false(current, desired)
-        elif desired.get("enabled") is False or "url" not in desired:
+        elif not desired.get("enabled") or "url" not in desired:
             # nothing is created in these cases
             desired = {}
 

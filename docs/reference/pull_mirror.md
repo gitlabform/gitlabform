@@ -19,6 +19,10 @@ projects_and_groups:
       only_mirror_protected_branches: false
 ```
 
+!!! note
+
+    GitLab only enables a new pull mirror when `enabled: true` is set, so GitLabForm skips creating a pull mirror without it.
+
 ## Authentication and URL formats
 
 GitLab accepts credentials either embedded in the URL (`https://username:token@...`) or as the separate `auth_user` and `auth_password` attributes:
