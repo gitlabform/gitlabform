@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 from gitlab.exceptions import GitlabCreateError, GitlabGetError, GitlabUpdateError
 
 from gitlabform.processors.project.project_pull_mirror_processor import (
@@ -94,6 +95,18 @@ class TestProjectPullMirrorProcessor:
         project.pull_mirror.create.assert_not_called()
         assert "Skip configuring pull mirror" in caplog.text
 
+    def test_no_create_when_disabled_and_mirror_does_not_exist(self, caplog):
+        # GitLab reports a disabled mirror as not mirrored, so a full config
+        # with "enabled: false" must not re-create it on every run
+        project = self._project(None)
+
+        with caplog.at_level("INFO"):
+            self._process({"url": MIRROR_URL, "enabled": False, "force_pull": True})
+
+        project.pull_mirror.create.assert_not_called()
+        project.pull_mirror.start.assert_not_called()
+        assert "Skip configuring pull mirror" in caplog.text
+
     def test_get_404_is_treated_as_no_mirror(self):
         project = self._project(None)
         project.pull_mirror.get.side_effect = GitlabGetError("404 Not Found", response_code=404)
@@ -141,6 +154,22 @@ class TestProjectPullMirrorProcessor:
         project.pull_mirror.update.assert_not_called()
         project.pull_mirror.create.assert_not_called()
         assert "Pull mirror remains unchanged" in caplog.text
+
+    def test_no_churn_when_config_is_false_and_existing_is_null(self):
+        # GitLab returns null for boolean settings that were never set
+        project = self._project(self._existing_mirror(only_mirror_protected_branches=None))
+
+        self._process({"url": MIRROR_URL, "enabled": True, "only_mirror_protected_branches": False})
+
+        project.pull_mirror.update.assert_not_called()
+
+    def test_updates_when_config_is_true_and_existing_is_null(self):
+        project = self._project(self._existing_mirror(only_mirror_protected_branches=None))
+        config = {"url": MIRROR_URL, "enabled": True, "only_mirror_protected_branches": True}
+
+        self._process(config)
+
+        project.pull_mirror.update.assert_called_once_with(new_data=config)
 
     def test_auth_attributes_are_excluded_from_comparison(self):
         # GitLab never returns auth_user/auth_password, so they must not
@@ -214,6 +243,17 @@ class TestProjectPullMirrorProcessor:
         project.pull_mirror.start.assert_not_called()
         assert "Skip triggering pull mirror sync, because the pull mirror update failed" in caplog.text
 
+    def test_force_pull_skipped_when_mirror_is_being_disabled(self, caplog):
+        project = self._project(self._existing_mirror())
+        config = {"enabled": False}
+
+        with caplog.at_level("INFO"):
+            self._process({**config, "force_pull": True})
+
+        project.pull_mirror.update.assert_called_once_with(new_data=config)
+        project.pull_mirror.start.assert_not_called()
+        assert "Skip triggering pull mirror sync, because the pull mirror is disabled" in caplog.text
+
     def test_sync_error_is_logged_and_not_raised(self, caplog):
         project = self._project(self._existing_mirror())
         project.pull_mirror.start.side_effect = GitlabCreateError("403: forbidden", response_code=403)
@@ -222,6 +262,24 @@ class TestProjectPullMirrorProcessor:
             self._process({"force_pull": True})
 
         assert "Failed to trigger pull mirror sync" in caplog.text
+
+    def test_sync_connection_error_is_raised(self):
+        # must reach the processor-level retry logic instead of being swallowed
+        project = self._project(self._existing_mirror())
+        project.pull_mirror.start.side_effect = requests.exceptions.ConnectionError("Remote end closed connection")
+
+        with pytest.raises(requests.exceptions.ConnectionError):
+            self._process({"force_pull": True})
+
+    def test_force_pull_skipped_when_create_fails(self, caplog):
+        project = self._project(None)
+        project.pull_mirror.create.side_effect = GitlabCreateError("400: bad request", response_code=400)
+
+        with caplog.at_level("INFO"):
+            self._process({"url": MIRROR_URL, "enabled": True, "force_pull": True})
+
+        project.pull_mirror.start.assert_not_called()
+        assert "Skip triggering pull mirror sync, because the pull mirror creation failed" in caplog.text
 
     def test_force_pull_without_mirror_skips_sync(self, caplog):
         project = self._project(None)
@@ -259,3 +317,49 @@ class TestProjectPullMirrorProcessor:
 
     def test_get_desired_state_handles_null_section(self):
         assert self.processor._get_desired_state(None) == {}
+
+    def _diff(self, pull_mirror: dict | None) -> tuple[dict, dict]:
+        with patch("gitlabform.processors.project.project_pull_mirror_processor.DifferenceLogger.log_diff") as log_diff:
+            self.processor._print_diff("test/project", pull_mirror, diff_only_changed=True)
+        _, current, desired = log_diff.call_args.args
+        return current, desired
+
+    def test_diff_omits_auth_attributes_for_existing_mirror(self):
+        # a real run does not update on them, as GitLab never returns them
+        self._project(self._existing_mirror())
+
+        _, desired = self._diff({"url": MIRROR_URL, "auth_user": "user", "auth_password": "token"})
+
+        assert desired == {"url": MASKED_MIRROR_URL}
+
+    def test_diff_shows_masked_auth_attributes_with_force_update(self):
+        self._project(self._existing_mirror())
+
+        _, desired = self._diff(
+            {"url": MIRROR_URL, "auth_user": "user", "auth_password": "token", "force_update": True}
+        )
+
+        assert desired == {"url": MASKED_MIRROR_URL, "auth_user": "user", "auth_password": "*****"}
+
+    def test_diff_shows_masked_auth_attributes_when_creating(self):
+        self._project(None)
+
+        current, desired = self._diff({"url": MIRROR_URL, "enabled": True, "auth_password": "token"})
+
+        assert current == {}
+        assert desired == {"url": MASKED_MIRROR_URL, "enabled": True, "auth_password": "*****"}
+
+    def test_diff_treats_null_as_false(self):
+        self._project(self._existing_mirror(only_mirror_protected_branches=None))
+
+        current, desired = self._diff({"only_mirror_protected_branches": False})
+
+        assert current["only_mirror_protected_branches"] is False
+        assert desired == {"only_mirror_protected_branches": False}
+
+    def test_diff_is_empty_when_nothing_would_be_created(self):
+        self._project(None)
+
+        assert self._diff({"url": MIRROR_URL, "enabled": False})[1] == {}
+        assert self._diff({"enabled": True})[1] == {}
+        assert self._diff(None)[1] == {}

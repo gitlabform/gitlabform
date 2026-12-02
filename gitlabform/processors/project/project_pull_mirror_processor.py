@@ -5,7 +5,9 @@ from gitlab.exceptions import GitlabCreateError, GitlabGetError, GitlabUpdateErr
 from gitlab.v4.objects import Project, ProjectPullMirror
 from gitlabform.gitlab import GitLab
 from gitlabform.processors.abstract_processor import AbstractProcessor
+from gitlabform.processors.util.difference_logger import DifferenceLogger
 from gitlabform.processors.util.mirrors import (
+    MASK,
     mask_mirror_url_credentials,
     normalize_mirror_url_for_comparison,
 )
@@ -58,20 +60,28 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         if mirror_payload or force_pull:
             mirror_in_gitlab = self._get_pull_mirror(project)
 
-        update_succeeded: bool = True
+        failed_action: Optional[str] = None
         if mirror_payload:
             if mirror_in_gitlab:
-                update_succeeded = self._update_existing_mirror(project, mirror_in_gitlab, mirror_payload, force_update)
+                if not self._update_existing_mirror(project, mirror_in_gitlab, mirror_payload, force_update):
+                    failed_action = "update"
+            elif mirror_payload.get("enabled") is False:
+                # GitLab reports a disabled pull mirror as not mirrored
+                info("Skip configuring pull mirror, because it doesn't exist and 'enabled' is false")
             elif "url" in mirror_payload:
                 mirror_in_gitlab = self._create_new_mirror(project, mirror_payload)
+                if not mirror_in_gitlab:
+                    failed_action = "creation"
             else:
                 info("Skip configuring pull mirror, because it doesn't exist and no 'url' is set")
 
         if force_pull:
-            if not mirror_in_gitlab:
+            if failed_action:
+                info(f"Skip triggering pull mirror sync, because the pull mirror {failed_action} failed")
+            elif mirror_payload.get("enabled") is False:
+                info("Skip triggering pull mirror sync, because the pull mirror is disabled")
+            elif not mirror_in_gitlab:
                 info("Skip triggering pull mirror sync, because the project has no pull mirror")
-            elif not update_succeeded:
-                info("Skip triggering pull mirror sync, because the pull mirror update failed")
             else:
                 self._sync_pull_mirror(project)
 
@@ -100,7 +110,18 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         existing_mirror_dict = existing_mirror.copy()
         existing_mirror_dict["url"] = normalize_mirror_url_for_comparison(existing_mirror_dict.get("url") or "")
 
+        existing_mirror_dict = self._null_as_false(existing_mirror_dict, comparison_payload)
+
         return super()._needs_update(existing_mirror_dict, comparison_payload)
+
+    @staticmethod
+    def _null_as_false(existing_mirror: Dict[str, Any], config_payload: Dict[str, Any]) -> Dict[str, Any]:
+        # GitLab returns null for boolean settings that were never set
+        result = existing_mirror.copy()
+        for key, value in config_payload.items():
+            if value is False and key in result and result[key] is None:
+                result[key] = False
+        return result
 
     def _update_existing_mirror(
         self,
@@ -150,8 +171,29 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         try:
             project.pull_mirror.start()
             info("Triggered pull mirror sync")
-        except Exception as e:
+        except GitlabCreateError as e:
             warning(f"Failed to trigger pull mirror sync: {e}")
+
+    def _print_diff(self, project_or_project_and_group: str, entity_config, diff_only_changed: bool):
+        """Overrides the base diff so that it shows what a real run would do."""
+        current = self._get_current_state(project_or_project_and_group)
+        desired = self._get_desired_state(entity_config)
+
+        if current:
+            if not (entity_config or {}).get("force_update"):
+                desired.pop("auth_user", None)
+                desired.pop("auth_password", None)
+            current = self._null_as_false(current, desired)
+        elif desired.get("enabled") is False or "url" not in desired:
+            # nothing is created in these cases
+            desired = {}
+
+        DifferenceLogger.log_diff(
+            f"{self.configuration_name} changes",
+            current,
+            desired,
+            only_changed=diff_only_changed,
+        )
 
     def _get_current_state(self, project_and_group: str) -> dict:
         project: Project = self.gl.get_project_by_path_cached(project_and_group)
@@ -165,7 +207,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         desired.pop("force_update", None)
         desired.pop("force_pull", None)
         if desired.get("auth_password"):
-            desired["auth_password"] = "*****"
+            desired["auth_password"] = MASK
         if desired.get("url"):
             desired["url"] = mask_mirror_url_credentials(desired["url"])
         return desired

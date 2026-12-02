@@ -45,7 +45,7 @@ The Pull mirroring API only supports password/token based authentication. Pull m
 
 ## Removing a pull mirror
 
-The API provides no way to delete a pull mirror configuration. To stop mirroring, disable it (if the project has no pull mirror, this configuration is skipped):
+The API provides no way to delete a pull mirror configuration. To stop mirroring, disable it (if the project has no pull mirror, a configuration with `enabled: false` is skipped, also when it contains a `url`):
 
 ```yaml
 projects_and_groups:

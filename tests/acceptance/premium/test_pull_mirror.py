@@ -7,6 +7,7 @@ from gitlab.exceptions import GitlabGetError
 from gitlab.v4.objects import Group, Project
 
 from gitlabform.processors.util.mirrors import (
+    mask_mirror_url_credentials,
     normalize_mirror_url_for_comparison as _normalize_url_for_comparison,
 )
 from tests.acceptance import run_gitlabform, get_random_name, create_project
@@ -143,3 +144,107 @@ class TestProjectPullMirrorProcessor:
 
         with pytest.raises(GitlabGetError):
             project_for_function.pull_mirror.get()
+
+    def test_pull_mirror_false_setting_is_unchanged(
+        self, project_for_function: Project, mirror_source_url: str, caplog
+    ) -> None:
+        # GitLab returns null for boolean settings that were never set
+        project = project_for_function
+        project.pull_mirror.create({"url": mirror_source_url, "enabled": True})
+
+        config = f"""
+        projects_and_groups:
+          {project.path_with_namespace}:
+            pull_mirror:
+              url: {mirror_source_url}
+              enabled: true
+              only_mirror_protected_branches: false
+              mirror_overwrites_diverged_branches: false
+        """
+
+        with caplog.at_level(logging.INFO):
+            run_gitlabform(config, project.path_with_namespace)
+
+        assert "Pull mirror remains unchanged" in caplog.text
+
+    def test_pull_mirror_disabled_with_url_is_not_created(
+        self, project_for_function: Project, mirror_source_url: str, caplog
+    ) -> None:
+        project = project_for_function
+        config = f"""
+        projects_and_groups:
+          {project.path_with_namespace}:
+            pull_mirror:
+              url: {mirror_source_url}
+              enabled: false
+        """
+
+        with caplog.at_level(logging.INFO):
+            run_gitlabform(config, project.path_with_namespace)
+
+        assert "Skip configuring pull mirror" in caplog.text
+        assert "Creating pull mirror" not in caplog.text
+        with pytest.raises(GitlabGetError) as e:
+            project.pull_mirror.get()
+        assert "not mirrored" in str(e.value)
+
+    def test_pull_mirror_url_without_enabled_is_idempotent(
+        self, project_for_function: Project, mirror_source_url: str, caplog
+    ) -> None:
+        project = project_for_function
+        config = f"""
+        projects_and_groups:
+          {project.path_with_namespace}:
+            pull_mirror:
+              url: {mirror_source_url}
+        """
+
+        run_gitlabform(config, project.path_with_namespace)
+
+        with caplog.at_level(logging.INFO):
+            run_gitlabform(config, project.path_with_namespace)
+
+        assert "Creating pull mirror" not in caplog.text
+        assert "Pull mirror remains unchanged" in caplog.text
+
+    def test_pull_mirror_separate_auth_attributes_are_unchanged(
+        self,
+        project_for_function: Project,
+        mirror_source_project: Project,
+        root_username: str,
+        root_access_token: str,
+        caplog,
+    ) -> None:
+        project = project_for_function
+        gitlab_url = os.getenv("GITLAB_URL", "http://localhost").rstrip("/")
+        config = f"""
+        projects_and_groups:
+          {project.path_with_namespace}:
+            pull_mirror:
+              url: {gitlab_url}/{mirror_source_project.path_with_namespace}.git
+              auth_user: {root_username}
+              auth_password: {root_access_token}
+              enabled: true
+        """
+
+        run_gitlabform(config, project.path_with_namespace)
+
+        with caplog.at_level(logging.INFO):
+            run_gitlabform(config, project.path_with_namespace)
+
+        assert "Pull mirror remains unchanged" in caplog.text
+
+    def test_pull_mirror_url_masking_matches_gitlab(
+        self, project_for_function: Project, mirror_source_project: Project, mirror_source_url: str
+    ) -> None:
+        project = project_for_function
+
+        mirror = project.pull_mirror.create({"url": mirror_source_url, "enabled": True})
+        assert mirror.url == mask_mirror_url_credentials(mirror_source_url)
+
+        gitlab_url = os.getenv("GITLAB_URL", "http://localhost").rstrip("/")
+        scheme, _, host = gitlab_url.partition("://")
+        username_only_url = f"{scheme}://some-user@{host}/{mirror_source_project.path_with_namespace}.git"
+
+        mirror = project.pull_mirror.create({"url": username_only_url, "enabled": True})
+        assert mirror.url == mask_mirror_url_credentials(username_only_url)
