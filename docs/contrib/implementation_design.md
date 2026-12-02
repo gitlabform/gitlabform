@@ -83,12 +83,11 @@ This package contains two things:
 * `python_gitlab.py` - the `PythonGitlab` class that extends `python-gitlab`'s `Gitlab` class with
   convenience methods and caching used throughout the app. This is the place to add shared helpers
   for calling the GitLab API.
-* `core.py` - the legacy `GitLabCore` class, which reads the app configuration, sets up the HTTP
-  session and checks the GitLab version and the connected user. A few configuration transformers
-  still use its helpers; the long-term plan is to move the rest of this to `python-gitlab` as well
-  (see [issue #73](https://github.com/gitlabform/gitlabform/issues/73)).
+* `__init__.py` - the `GitlabWrapper` class, which reads the `gitlab` section of the app
+  configuration, sets up the HTTP session and constructs the single `PythonGitlab` instance
+  that is shared by the processors, the providers and the configuration transformers.
 
-Do not add new REST client code to `core.py`: new code should use `python-gitlab`, through `PythonGitlab`.
+Do not add plain REST client code: new code should use `python-gitlab`, through `PythonGitlab`.
 
 Sometimes some logic is needed around the API calls, for example because some GitLab APIs return
 invalid HTTP error codes, like 404 instead of 400 - see `GroupLDAPLinksProcessor._create_link` as an example.

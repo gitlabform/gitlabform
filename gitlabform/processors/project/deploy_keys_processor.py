@@ -4,12 +4,12 @@ from typing import Dict, List, Optional
 from gitlab.exceptions import GitlabCreateError
 from gitlab.v4.objects import Project, ProjectKey
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class DeployKeysProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("deploy_keys", gitlab)
 
     def _process_configuration(self, project_and_group: str, configuration: Dict):

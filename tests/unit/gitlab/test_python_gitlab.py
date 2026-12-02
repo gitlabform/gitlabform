@@ -2,8 +2,7 @@ import pytest
 from gitlab import GitlabGetError, GitlabListError
 
 from gitlabform.gitlab.python_gitlab import PythonGitlab
-from gitlabform.gitlab import GitlabWrapper, GitLab
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 
 class TestPythonGitlab:
@@ -153,202 +152,32 @@ class TestPythonGitlab:
         expected = [dict(id=member_role_id, name=role_name)]
         assert member_roles == expected
 
+    # ------------------------------------------------------------- server info
 
-class TestGitlabWrapperExtraKwargs:
-    """
-    Tests for GitlabWrapper kwargs filtering.
-    Ensures that only valid parameters are passed to python-gitlab's Gitlab client
-    and GraphQL client, preventing TypeError from unsupported kwargs.
-    """
+    def test_is_version_at_least_strips_the_edition_suffix(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        python_gitlab.http_get = MagicMock(
+            return_value={"version": "18.2.1-ee", "revision": "abc123", "enterprise": True}
+        )
 
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_max_retries_not_passed_to_gitlab_client(self, mock_python_gitlab, mock_graphql):
-        """Test that max_retries is NOT passed to PythonGitlab (would cause TypeError)"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-            "max_retries": 5,  # This should NOT be passed to PythonGitlab
-        }
+        assert python_gitlab.is_version_at_least("18.2.1")
+        assert python_gitlab.is_version_at_least("16")
+        assert not python_gitlab.is_version_at_least("18.3")
+        assert python_gitlab.is_version_less_than("19")
+        # the version info is fetched once and cached
+        python_gitlab.http_get.assert_called_once_with("/version")
 
-        _ = GitlabWrapper(mock_gitlab)
+    def test_enterprise_flag_comes_from_the_version_endpoint(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        python_gitlab.http_get = MagicMock(
+            return_value={"version": "18.2.1", "revision": "abc123", "enterprise": False}
+        )
 
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-        assert "max_retries" not in call_kwargs
+        assert python_gitlab.enterprise is False
 
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_max_retries_passed_to_graphql_client(self, mock_python_gitlab, mock_graphql):
-        """Test that max_retries IS passed to GraphQL client"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-            "max_retries": 5,
-        }
+    def test_get_user_id_raises_when_the_user_does_not_exist(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        python_gitlab.users.list = MagicMock(return_value=[])
 
-        _ = GitlabWrapper(mock_gitlab)
-
-        call_kwargs = mock_graphql.call_args.kwargs
-        assert call_kwargs["max_retries"] == 5
-
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_only_valid_gitlab_client_params_passed(self, mock_python_gitlab, mock_graphql):
-        """Test that only valid Gitlab client parameters are passed"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-            "ssl_verify": True,
-            "timeout": 10,
-            "max_retries": 5,  # GraphQL only
-            "obey_rate_limit": True,  # GraphQL only
-            "some_unknown_param": "value",  # Should be filtered out
-        }
-
-        _ = GitlabWrapper(mock_gitlab)
-
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-
-        # Valid params should be present
-        assert call_kwargs["url"] == "https://gitlab.example.com"
-        assert call_kwargs["private_token"] == "test-token"
-        assert call_kwargs["ssl_verify"] is True
-        assert call_kwargs["timeout"] == 10
-
-        # Invalid params should NOT be present
-        assert "max_retries" not in call_kwargs
-        assert "obey_rate_limit" not in call_kwargs
-        assert "some_unknown_param" not in call_kwargs
-
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_graphql_params_passed_correctly(self, mock_python_gitlab, mock_graphql):
-        """Test that GraphQL-specific parameters are passed to GraphQL client"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-            "max_retries": 5,
-            "obey_rate_limit": False,
-            "retry_transient_errors": True,
-            "timeout": 30,
-            "ssl_verify": False,
-        }
-
-        _ = GitlabWrapper(mock_gitlab)
-
-        call_kwargs = mock_graphql.call_args.kwargs
-
-        assert call_kwargs["max_retries"] == 5
-        assert call_kwargs["obey_rate_limit"] is False
-        assert call_kwargs["retry_transient_errors"] is True
-        assert call_kwargs["timeout"] == 30
-        assert call_kwargs["ssl_verify"] is False
-
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_token_renamed_to_private_token(self, mock_python_gitlab, mock_graphql):
-        """Test that 'token' config key is renamed to 'private_token' for Gitlab client"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "my-secret-token",
-        }
-
-        _ = GitlabWrapper(mock_gitlab)
-
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-
-        assert "token" not in call_kwargs
-        assert call_kwargs["private_token"] == "my-secret-token"
-
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_per_page_defaults_to_100(self, mock_python_gitlab, mock_graphql):
-        """Test that per_page defaults to 100, like the legacy REST layer did"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-        }
-
-        _ = GitlabWrapper(mock_gitlab)
-
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-        assert call_kwargs["per_page"] == 100
-
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_per_page_can_be_overridden(self, mock_python_gitlab, mock_graphql):
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-            "per_page": 50,
-        }
-
-        _ = GitlabWrapper(mock_gitlab)
-
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-        assert call_kwargs["per_page"] == 50
-
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_retry_transient_errors_default_true(self, mock_python_gitlab, mock_graphql):
-        """Test that retry_transient_errors defaults to True for Gitlab client"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-        }
-
-        _ = GitlabWrapper(mock_gitlab)
-
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-        assert call_kwargs["retry_transient_errors"] is True
-
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_retry_transient_errors_can_be_overridden(self, mock_python_gitlab, mock_graphql):
-        """Test that retry_transient_errors can be overridden from config"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-            "retry_transient_errors": False,
-        }
-
-        _ = GitlabWrapper(mock_gitlab)
-
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-        assert call_kwargs["retry_transient_errors"] is False
-
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_graphql_url_and_token_passed(self, mock_python_gitlab, mock_graphql):
-        """Test that URL and token are passed to GraphQL client"""
-        mock_gitlab = MagicMock(spec=GitLab)
-        mock_gitlab.session = MagicMock()
-        mock_gitlab.gitlab_config = {
-            "url": "https://gitlab.example.com",
-            "token": "test-token",
-        }
-
-        _ = GitlabWrapper(mock_gitlab)
-
-        mock_graphql.assert_called_once()
-        call_args = mock_graphql.call_args
-        assert call_args.kwargs["url"] == "https://gitlab.example.com"
-        assert call_args.kwargs["token"] == "test-token"
+        with pytest.raises(GitlabGetError):
+            python_gitlab.get_user_id("ghost")

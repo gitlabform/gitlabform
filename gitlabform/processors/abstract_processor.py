@@ -5,22 +5,20 @@ from typing import Callable, Optional, Union
 import requests
 from logging import info
 
-from gitlabform.gitlab import GitLab, PythonGitlab
-from gitlabform.gitlab import GitlabWrapper
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.output import EffectiveConfigurationFile
 from gitlabform.processors.util.decorators import configuration_to_safe_dict
 from gitlabform.processors.util.difference_logger import DifferenceLogger
 
 
 class AbstractProcessor(ABC):
-    def __init__(self, configuration_name: str, gitlab: GitLab):
+    def __init__(self, configuration_name: str, gitlab: PythonGitlab):
         self.configuration_name = configuration_name
-        self.gitlab = gitlab
+        self.gl: PythonGitlab = gitlab
         self.custom_diff_analyzers: dict[
             str,
             Callable[[str, list[dict[str, Union[str, int]]], list[dict[str, int]]], bool],
         ] = {}
-        self.gl: PythonGitlab = GitlabWrapper(self.gitlab).get_gitlab()
 
     @configuration_to_safe_dict
     def process(
@@ -97,7 +95,7 @@ class AbstractProcessor(ABC):
 
     @staticmethod
     def _should_retry_processor(e: Exception) -> bool:
-        # Most possible failures during processing are handled by the HTTP request retries in GitLabCore class,
+        # Most possible failures during processing are handled by the HTTP request retries on the session level,
         # but in some cases we cannot do that on that level.
 
         # If we already retried on a request level, don't retry again
