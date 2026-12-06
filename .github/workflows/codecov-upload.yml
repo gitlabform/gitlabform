@@ -66,11 +66,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # No line breaks inside the JSON string literals.
         include: >-
-          ${{ fromJSON(github.event.workflow_run.name == 'CI - PRs'
-          && '[{"artifact": "coverage-standard-ce", "name": "codecov-acceptance-test-standard-ce"}, {"artifact": "coverage-standard-ee", "name": "codecov-acceptance-test-standard-ee"}]'
-          || '[{"artifact": "coverage-licensed-premium", "name": "codecov-acceptance-test-premium"}, {"artifact": "coverage-licensed-ultimate", "name": "codecov-acceptance-test-ultimate"}]') }}
+          ${{
+            fromJSON(github.event.workflow_run.name == 'CI - PRs' && '[
+              {"artifact": "coverage-standard-ce", "name": "codecov-acceptance-test-standard-ce"},
+              {"artifact": "coverage-standard-ee", "name": "codecov-acceptance-test-standard-ee"}
+            ]' || '[
+              {"artifact": "coverage-licensed-premium", "name": "codecov-acceptance-test-premium"},
+              {"artifact": "coverage-licensed-ultimate", "name": "codecov-acceptance-test-ultimate"}
+            ]')
+          }}
     steps:
       - name: Download coverage artifact
         uses: actions/download-artifact@v8

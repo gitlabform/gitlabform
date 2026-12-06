@@ -23,4 +23,6 @@ jobs:
     with:
       BRANCH_REF: ${{ github.event.pull_request.head.sha }}
       environment: Integrate Pull Request
-    secrets: inherit
+    secrets:
+      GITLAB_EE_LICENSE: ${{ secrets.GITLAB_EE_LICENSE }}
+      GITLAB_EE_ULTIMATE_LICENSE: ${{ secrets.GITLAB_EE_ULTIMATE_LICENSE }}
