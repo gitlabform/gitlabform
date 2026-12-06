@@ -24,3 +24,11 @@ jobs:
     with:
       BRANCH_REF: ${{ github.event.pull_request.head.sha }}
     secrets: inherit
+
+  tests-acceptance:
+    name: "Acceptance Tests"
+    uses: ./.github/workflows/tests-acceptance.yml
+    permissions:
+      contents: read
+    with:
+      BRANCH_REF: ${{ github.event.pull_request.head.sha }}

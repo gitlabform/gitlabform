@@ -15,7 +15,7 @@ on:
 jobs:
   tests-acceptance:
     name: "Acceptance Tests"
-    uses: ./.github/workflows/tests-acceptance.yml
+    uses: ./.github/workflows/tests-acceptance-licensed.yml
     permissions:
       actions: read
       contents: read

@@ -42,5 +42,11 @@ jobs:
     uses: ./.github/workflows/tests-acceptance.yml
     with:
       BRANCH_REF: ${{ github.ref }}
+
+  tests-acceptance-licensed:
+    name: Acceptance Tests
+    uses: ./.github/workflows/tests-acceptance-licensed.yml
+    with:
+      BRANCH_REF: ${{ github.ref }}
       environment: Main Tests
     secrets: inherit
