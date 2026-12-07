@@ -27,6 +27,14 @@ jobs:
     with:
       BRANCH_REF: ${{ inputs.BRANCH_REF }}
 
+  tests-acceptance:
+    name: Acceptance Tests
+    uses: ./.github/workflows/tests-acceptance.yml
+    permissions:
+      contents: read
+    with:
+      BRANCH_REF: ${{ inputs.BRANCH_REF }}
+
   analyze:
     name: Analyze (${{ matrix.language }})
     # Runner size impacts CodeQL analysis time. To learn more, please see:
