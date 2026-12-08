@@ -1,8 +1,10 @@
 """Tasks related to releasing artifacts (PyPI and Docker)."""
 
 import argparse
+import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import NoReturn
@@ -325,6 +327,114 @@ def gh_release_notes(tag: str, output: str | None = None, changelog: Path | None
     else:
         print(notes, end="")
     _append_github_output("prerelease", "true" if prerelease else "false")
+
+
+def sbom_metadata(tag: str, config: str):
+    """
+    Writes the syft config for the SBOM of a release and reports the SBOM file name.
+
+    The config makes gitlabform the root component of the SBOM instead of the scanned
+    directory. The version has no "v" tag prefix, like on PyPI and in the Docker tags.
+    `file` is set as a step output for the steps that generate, attest and upload the SBOM.
+
+    LOCAL TESTING:
+       uv run glf-dev release sbom-metadata --tag v1.2.3 --config syft-config.yaml
+    """
+    version = tag.removeprefix("v")
+    # A JSON string is also a valid YAML double-quoted string
+    Path(config).write_text(f"source:\n  name: gitlabform\n  version: {json.dumps(version)}\n", encoding="utf-8")
+    logger.info(f"Syft config for [bold cyan]{version}[/bold cyan] written to {config}")
+    _append_github_output("file", f"gitlabform-{version}.cdx.json")
+
+
+def _is_attestation_manifest(descriptor: dict) -> bool:
+    annotations = descriptor.get("annotations") or {}
+    return annotations.get("vnd.docker.reference.type") == "attestation-manifest"
+
+
+def _platform_of(descriptor: dict) -> str:
+    platform = descriptor.get("platform") or {}
+    parts = [platform.get("os"), platform.get("architecture"), platform.get("variant")]
+    return "/".join(part for part in parts if part)
+
+
+def select_platform_sboms(manifest: dict, sboms: dict | None, platforms: list[str]) -> dict[str, tuple[str, dict]]:
+    """
+    Returns the manifest digest and the SPDX SBOM of each platform of an image index.
+
+    `manifest` and `sboms` are the `.Manifest` and `.SBOM` fields of
+    `docker buildx imagetools inspect`. Raises ValueError when the platforms of the
+    index are not exactly the given ones, or when a platform has no SPDX SBOM.
+    """
+    descriptors = manifest.get("manifests") if isinstance(manifest, dict) else None
+    if not isinstance(descriptors, list):
+        raise ValueError("the image is not an index of platform images")
+    digests = {
+        _platform_of(descriptor): descriptor.get("digest")
+        for descriptor in descriptors
+        if not _is_attestation_manifest(descriptor)
+    }
+    missing = sorted(platform for platform in set(platforms) if not digests.get(platform))
+    if missing:
+        raise ValueError(f"no image for {', '.join(missing)} in the index")
+    unexpected = sorted(set(digests) - set(platforms))
+    if unexpected:
+        raise ValueError(f"the index has an image for {', '.join(unexpected)}, which would get no SBOM attestation")
+
+    if not isinstance(sboms, dict):
+        sboms = {}
+    # The SBOM of a single-platform image is not nested under its platform
+    if len(digests) == 1 and "SPDX" in sboms:
+        sboms = {platforms[0]: sboms}
+
+    selected = {}
+    for platform in platforms:
+        # A platform without an SBOM is absent or null, not an empty document
+        entry = sboms.get(platform)
+        spdx = entry.get("SPDX") if isinstance(entry, dict) else None
+        if not isinstance(spdx, dict) or not spdx.get("spdxVersion"):
+            raise ValueError(f"no SPDX SBOM for {platform} in the index")
+        selected[platform] = (digests[platform], spdx)
+    return selected
+
+
+def _inspect_image(image: str, field: str):
+    """Returns one field of `docker buildx imagetools inspect` as parsed JSON."""
+    command = [get_executable("docker"), "buildx", "imagetools", "inspect", image]
+    command += ["--format", f"{{{{ json .{field} }}}}"]
+    result = subprocess.run(command, check=True, capture_output=True, text=True)
+    return json.loads(result.stdout)
+
+
+def image_sboms(image: str, platforms: list[str], output_dir: Path | None = None):
+    """
+    Extracts the SPDX SBOM that buildx attached to each platform of a pushed image.
+
+    Each SBOM is written to `sbom-<platform>.spdx.json` in `output_dir`, without the
+    "linux/" prefix of the platform. The digest of the platform manifest that the SBOM
+    describes is set as a step output with the same name, for the step that attests it.
+    Nothing is written when a platform or its SBOM is missing.
+
+    LOCAL TESTING:
+       uv run glf-dev release image-sboms --image <image> --platform linux/amd64 --platform linux/arm64
+    """
+    output_dir = output_dir or Path.cwd()
+    try:
+        selected = select_platform_sboms(_inspect_image(image, "Manifest"), _inspect_image(image, "SBOM"), platforms)
+    except subprocess.CalledProcessError as e:
+        print(f"::error title=Image SBOMs::could not inspect {image}: {e.stderr.strip()}")
+        sys.exit(1)
+    except (OSError, ValueError) as e:
+        # Covers a missing docker binary and inspect output that is not valid JSON
+        print(f"::error title=Image SBOMs::{e}")
+        sys.exit(1)
+
+    for platform, (digest, spdx) in selected.items():
+        name = platform.removeprefix("linux/").replace("/", "-")
+        path = output_dir / f"sbom-{name}.spdx.json"
+        path.write_text(json.dumps(spdx), encoding="utf-8")
+        logger.info(f"SBOM of [bold cyan]{platform}[/bold cyan] ({digest}) written to {path}")
+        _append_github_output(name, digest)
 
 
 def publish_pypi(extra_args: list[str] | None = None):
