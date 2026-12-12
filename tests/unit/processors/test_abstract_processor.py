@@ -1,6 +1,9 @@
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from gitlabform.gitlab import GitLab
+from gitlabform.output import EffectiveConfigurationFile
 from gitlabform.processors import AbstractProcessor
 
 
@@ -12,6 +15,50 @@ class _TestableProcessor(AbstractProcessor):
 def _make_processor(name: str = "test_section") -> _TestableProcessor:
     with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
         return _TestableProcessor(name, MagicMock(GitLab))
+
+
+class TestProcess:
+    @staticmethod
+    def _process(processor: AbstractProcessor, configuration: dict, dry_run: bool = False) -> bool:
+        return processor.process(
+            "group/project",
+            configuration,
+            dry_run,
+            False,
+            MagicMock(EffectiveConfigurationFile),
+        )
+
+    def test_returns_true_when_section_is_processed(self) -> None:
+        processor = _make_processor()
+
+        with patch.object(processor, "_process_configuration") as process_configuration:
+            assert self._process(processor, {"test_section": {"foo": 1}}) is True
+
+        process_configuration.assert_called_once()
+
+    def test_returns_true_in_dry_run_mode(self) -> None:
+        processor = _make_processor()
+
+        with patch.object(processor, "_print_diff") as print_diff:
+            assert self._process(processor, {"test_section": {"foo": 1}}, dry_run=True) is True
+
+        print_diff.assert_called_once()
+
+    @pytest.mark.parametrize(
+        "configuration",
+        [
+            {},
+            {"test_section": {"skip": True}},
+            {"test_section": {"foo": 1}, "project": {"archive": True}},
+        ],
+    )
+    def test_returns_false_when_section_is_skipped(self, configuration) -> None:
+        processor = _make_processor()
+
+        with patch.object(processor, "_process_configuration") as process_configuration:
+            assert self._process(processor, configuration) is False
+
+        process_configuration.assert_not_called()
 
 
 class TestPrintDiff:
