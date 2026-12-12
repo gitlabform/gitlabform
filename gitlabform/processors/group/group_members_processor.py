@@ -4,7 +4,7 @@ from typing import Dict, Tuple
 from logging import debug, info, critical, error
 
 from gitlabform.constants import EXIT_INVALID_INPUT
-from gitlabform.gitlab import GitLab, AccessLevel
+from gitlabform.gitlab import PythonGitlab, AccessLevel
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.util import format_expires_at
 from gitlab.v4.objects import Group, GroupMember, User
@@ -12,7 +12,7 @@ from gitlab import GitlabDeleteError, GitlabError, GitlabGetError
 
 
 class GroupMembersProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_members", gitlab)
 
     def _process_configuration(self, group_name: str, configuration: dict):

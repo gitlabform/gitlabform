@@ -5,13 +5,13 @@ from logging import info
 from typing import List
 
 from gitlabform.configuration import Configuration
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.output import EffectiveConfigurationFile
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class AbstractProcessors(ABC):
-    def __init__(self, gitlab: GitLab, config: Configuration, strict: bool):
+    def __init__(self, gitlab: PythonGitlab, config: Configuration, strict: bool):
         self.processors: List[AbstractProcessor] = []
 
     def get_configuration_names(self):

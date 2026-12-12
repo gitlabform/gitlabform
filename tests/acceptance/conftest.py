@@ -10,7 +10,7 @@ from cryptography.hazmat.backends import default_backend as crypto_default_backe
 from gitlab import Gitlab, GraphQL
 from gitlab.v4.objects import Group, Project, User, ProjectAccessToken, GroupAccessToken
 
-from gitlabform.gitlab import AccessLevel, GitLab
+from gitlabform.gitlab import AccessLevel
 from tests.acceptance import (
     allowed_codes,
     create_group,

@@ -2,13 +2,13 @@ from typing import Dict
 
 from gitlab.v4.objects import Group
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.badges_processor import BadgesProcessor
 
 
 class GroupBadgesProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_badges", gitlab)
         self._badges_processor = BadgesProcessor()
 

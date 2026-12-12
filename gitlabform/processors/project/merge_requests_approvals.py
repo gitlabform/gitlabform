@@ -3,12 +3,12 @@ from logging import debug, info, critical
 from gitlab.v4.objects import Project
 
 from gitlabform import EXIT_INVALID_INPUT
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class MergeRequestsApprovals(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("merge_requests_approvals", gitlab)
 
     def _get_current_state(self, project_path: str) -> dict:

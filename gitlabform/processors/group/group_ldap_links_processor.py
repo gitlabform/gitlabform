@@ -4,7 +4,7 @@ from typing import Dict, List, Optional, Tuple
 from gitlab.exceptions import GitlabCreateError, GitlabListError
 from gitlab.v4.objects import Group, GroupLDAPGroupLink
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 # A link is identified by provider + exactly one of (cn, filter).
@@ -12,7 +12,7 @@ DefiningKey = Tuple[Optional[str], Optional[str], Optional[str]]
 
 
 class GroupLDAPLinksProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_ldap_links", gitlab)
 
     def _process_configuration(self, group_path_and_name: str, configuration: Dict):

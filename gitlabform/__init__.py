@@ -28,8 +28,11 @@ from gitlabform.constants import (
     DIFF_LOG_LEVEL,
     NOTICE_LOG_LEVEL,
 )
-from gitlabform.gitlab import GitLab, GitlabWrapper
-from gitlabform.gitlab.core import TestRequestFailedException
+from gitlab import GitlabError, GitlabGetError
+from requests import RequestException
+
+from gitlabform.gitlab import GitlabWrapper
+from gitlabform.gitlab.python_gitlab import PythonGitlab
 from gitlabform.lists import Entities
 from gitlabform.lists.filter import GroupsAndProjectsFilters
 from gitlabform.lists.groups import GroupsProvider
@@ -125,19 +128,18 @@ class GitLabForm:
                 critical("target parameter is required.")
                 sys.exit(EXIT_INVALID_INPUT)
 
-        self.gitlab, self.configuration = self._initialize_configuration_and_gitlab()
+        self.gl, self.configuration = self._initialize_configuration_and_gitlab()
 
-        self.application_processors = ApplicationProcessors(self.gitlab, self.configuration, self.strict)
-        self.group_processors = GroupProcessors(self.gitlab, self.configuration, self.strict)
-        self.project_processors = ProjectProcessors(self.gitlab, self.configuration, self.strict, self.log_level)
-        gl = GitlabWrapper(self.gitlab).get_gitlab()
+        self.application_processors = ApplicationProcessors(self.gl, self.configuration, self.strict)
+        self.group_processors = GroupProcessors(self.gl, self.configuration, self.strict)
+        self.project_processors = ProjectProcessors(self.gl, self.configuration, self.strict, self.log_level)
         self.groups_provider = GroupsProvider(
-            gl,
+            self.gl,
             self.configuration,
             self.recurse_subgroups,
         )
         self.projects_provider = ProjectsProvider(
-            gl,
+            self.gl,
             self.configuration,
             self.include_archived_projects,
             self.include_projects_scheduled_for_deletion,
@@ -365,24 +367,23 @@ class GitLabForm:
             handlers=[RichHandler(rich_tracebacks=rich_tracebacks)],
         )
 
-    def _initialize_configuration_and_gitlab(self) -> Tuple[GitLab, Configuration]:
+    def _initialize_configuration_and_gitlab(self) -> Tuple[PythonGitlab, Configuration]:
         """
-        Creates the GitLab object, which represents connection to the GitLab API,
-        and the configuration object, which represents the YAML configuration,
+        Creates the configuration object, which represents the YAML configuration,
+        and the PythonGitlab object, which represents the connection to the GitLab API,
         and runs processing the configuration with configuration transformers.
 
-        :return: tuple with GitLab and Configuration objects
+        :return: tuple with PythonGitlab and Configuration objects
         """
 
         try:
             if hasattr(self, "config_string"):
-                gitlab = GitLab(config_string=self.config_string)
+                configuration = Configuration(config_string=self.config_string)
             else:
-                gitlab = GitLab(config_path=self.config)
-            configuration = gitlab.get_configuration()
+                configuration = Configuration(config_path=self.config)
 
-            configuration_transformers = ConfigurationTransformers(gitlab, self.log_level)
-            configuration_transformers.transform(configuration)
+            gl = GitlabWrapper(configuration).get_gitlab()
+            gl.log_connection_details()
 
         except ConfigFileNotFoundException as e:
             critical(f"Config file not found at: {e}")
@@ -390,11 +391,25 @@ class GitLabForm:
         except ConfigInvalidException as e:
             critical(f"Invalid config:\n{e.underlying}")
             sys.exit(EXIT_INVALID_INPUT)
-        except TestRequestFailedException as e:
-            critical(f"GitLab test request failed:\n{e.underlying}")
+        except (GitlabError, RequestException) as e:
+            critical(f"GitLab test request failed:\n{e}")
             sys.exit(EXIT_INVALID_INPUT)
 
-        return gitlab, configuration
+        try:
+            configuration_transformers = ConfigurationTransformers(gl, self.log_level)
+            configuration_transformers.transform(configuration)
+        except GitlabGetError as e:
+            if e.response_code != 404:
+                critical(f"Getting the users and groups defined in the config from GitLab failed:\n{e}")
+                sys.exit(EXIT_PROCESSING_ERROR)
+            # a user or group named in the config could not be found in GitLab
+            critical(f"Invalid config:\n{e.error_message}")
+            sys.exit(EXIT_INVALID_INPUT)
+        except (GitlabError, RequestException) as e:
+            critical(f"Getting the users and groups defined in the config from GitLab failed:\n{e}")
+            sys.exit(EXIT_PROCESSING_ERROR)
+
+        return gl, configuration
 
     def run(self) -> None:
         """

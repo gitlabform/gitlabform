@@ -4,7 +4,7 @@ from gitlabform.configuration import Configuration
 from gitlabform.configuration.transform import (
     ImplicitNameTransformer,
 )
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 
 _base_cfg = f"""
     projects_and_groups:
@@ -20,7 +20,7 @@ _base_cfg = f"""
 def test__transform_for_protected_environments():
     configuration = Configuration(config_string=_base_cfg)
 
-    transformer = ImplicitNameTransformer(MagicMock(GitLab))
+    transformer = ImplicitNameTransformer(MagicMock(PythonGitlab))
     transformer.transform(configuration)
 
     expected_transformed_config_yaml = f"""
@@ -36,7 +36,7 @@ def test__transform_for_protected_environments():
 def test__transform_for_protected_environments_sanity_check():
     configuration = Configuration(config_string=_base_cfg)
 
-    transformer = ImplicitNameTransformer(MagicMock(GitLab))
+    transformer = ImplicitNameTransformer(MagicMock(PythonGitlab))
     transformer.transform(configuration)
 
     expected_transformed_config_yaml = f"""
