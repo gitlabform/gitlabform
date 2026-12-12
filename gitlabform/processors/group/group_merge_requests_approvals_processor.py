@@ -31,9 +31,6 @@ class GroupMergeRequestsApprovalsProcessor(AbstractProcessor):
         gitlab_group: Group = self.gl.get_group_by_path_cached(group)
         settings_in_gitlab = self._get_group_merge_requests_approvals(gitlab_group)
 
-        if settings_in_gitlab is None:
-            return None
-
         return self._extract_setting_values(settings_in_gitlab)
 
     def _process_configuration(self, group: str, configuration: dict) -> None:
@@ -41,9 +38,6 @@ class GroupMergeRequestsApprovalsProcessor(AbstractProcessor):
 
         gitlab_group: Group = self.gl.get_group_by_path_cached(group)
         settings_in_gitlab = self._get_group_merge_requests_approvals(gitlab_group)
-
-        if settings_in_gitlab is None:
-            return
 
         values_in_gitlab = self._extract_setting_values(settings_in_gitlab)
         info(values_in_gitlab)
@@ -55,7 +49,7 @@ class GroupMergeRequestsApprovalsProcessor(AbstractProcessor):
         else:
             info("No update needed for group merge requests approvals settings")
 
-    def _get_group_merge_requests_approvals(self, gitlab_group: Group) -> dict | None:
+    def _get_group_merge_requests_approvals(self, gitlab_group: Group) -> dict:
         # TODO: python-gitlab has no manager for the /groups/:id/merge_request_approval_setting
         # endpoint yet
         try:
