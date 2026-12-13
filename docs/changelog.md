@@ -6,6 +6,18 @@ For details on how to migrate between major versions, please refer to the [upgra
 
 ---
 
+## 6.3.5
+
+### Refactors
+
+* migrate lists and project members groups to python-gitlab [#1485](https://github.com/gitlabform/gitlabform/pull/1485). ([rickbrouwer](https://github.com/rickbrouwer))
+
+### Dependencies
+
+* Update various dependencies to newer versions.
+
+Thanks to all the contributors of this release!
+
 ## 6.3.4
 
 ### Bug Fixes

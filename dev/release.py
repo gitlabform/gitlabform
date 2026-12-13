@@ -4,9 +4,18 @@ import argparse
 import os
 import re
 import sys
+from pathlib import Path
 from typing import NoReturn
 import requests
-from dev.common import logger, run_command, get_executable
+from packaging.version import InvalidVersion, Version
+from dev.common import REPO_ROOT, logger, run_command, get_executable
+
+DOCS_SITE_URL = "https://gitlabform.github.io/gitlabform"
+
+_ASCII_WHITESPACE = " \t\r\n\f\v"
+_HEADING = re.compile(r"[ \t]*##([ \t]|$)")
+_FENCE = re.compile(r"[ \t]*(`{3,}|~{3,})(.*)")
+_RELATIVE_DOCS_LINK = re.compile(r"\]\(([A-Za-z0-9_/-]+)\.md\)")
 
 
 def _append_github_output(key: str, value: str):
@@ -247,6 +256,75 @@ def gh_workflow_check(extra_args: list[str] | None = None):
         return
 
     _conclude_validation(False, f"Unsupported event: {event_name}", severity="error")
+
+
+def extract_release_notes(changelog: str, version: str) -> str:
+    """
+    Returns the body of the `## <version>` changelog section.
+
+    The section ends at the next `## ` heading. Headings inside fenced code
+    blocks are ignored, and relative docs links are rewritten to the docs site.
+    """
+    lines: list[str] = []
+    fence = ""
+    in_section = False
+    # Only "\n" ends a line: splitlines() would also split on characters such
+    # as U+2028 that can end up inside a changelog entry.
+    for line in changelog.removesuffix("\n").split("\n"):
+        fence_match = _FENCE.match(line)
+        if fence_match:
+            marker, rest = fence_match.groups()
+            if not fence:
+                # A backtick fence cannot have backticks after it: that is inline code.
+                if marker[0] == "~" or "`" not in rest:
+                    fence = marker
+            elif marker.startswith(fence) and not rest.strip(_ASCII_WHITESPACE):
+                fence = ""
+        elif not fence and _HEADING.match(line):
+            in_section = line.rstrip(_ASCII_WHITESPACE) == f"## {version}"
+            continue
+        if in_section:
+            lines.append(line)
+
+    notes = "".join(f"{line}\n" for line in lines)
+    return _RELATIVE_DOCS_LINK.sub(rf"]({DOCS_SITE_URL}/\1/)", notes)
+
+
+def is_prerelease(version: str) -> bool:
+    """Returns True for PEP 440 pre-releases, and for versions that are not valid PEP 440."""
+    try:
+        return Version(version).is_prerelease
+    except InvalidVersion:
+        return True
+
+
+def gh_release_notes(tag: str, output: str | None = None, changelog: Path | None = None):
+    """
+    Extracts the GitHub release notes for a tag and reports whether it is a pre-release.
+
+    The notes are written to `output`, or printed when no output is given.
+    `prerelease` is set as a step output for the step that creates the GitHub release.
+
+    LOCAL TESTING:
+       uv run glf-dev release gh-release-notes --tag v1.2.3
+    """
+    version = tag.removeprefix("v")
+    changelog = changelog or REPO_ROOT / "docs" / "changelog.md"
+
+    notes = extract_release_notes(changelog.read_text(encoding="utf-8"), version)
+    if not notes.strip():
+        print(f"::error title=Release Notes::no or empty '## {version}' section in {changelog.name}")
+        sys.exit(1)
+
+    prerelease = is_prerelease(version)
+    if output:
+        Path(output).write_text(notes, encoding="utf-8")
+        logger.info(
+            f"Release notes for [bold cyan]{version}[/bold cyan] written to {output} (prerelease: {prerelease})"
+        )
+    else:
+        print(notes, end="")
+    _append_github_output("prerelease", "true" if prerelease else "false")
 
 
 def publish_pypi(extra_args: list[str] | None = None):
