@@ -22,20 +22,20 @@ class TestGitlabWrapperClientKwargs:
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
-    def test_max_retries_not_passed_to_gitlab_client(self, mock_python_gitlab, mock_graphql):
-        """Test that max_retries is NOT passed to PythonGitlab (would cause TypeError)"""
+    def test_max_retries_passed_to_gitlab_client(self, mock_python_gitlab, mock_graphql):
+        """Test that max_retries is passed to PythonGitlab, which applies it to every request"""
         configuration = configuration_with(
             {
                 "url": "https://gitlab.example.com",
                 "token": "test-token",
-                "max_retries": 5,  # This should NOT be passed to PythonGitlab
+                "max_retries": 5,
             }
         )
 
         _ = GitlabWrapper(configuration)
 
         call_kwargs = mock_python_gitlab.call_args.kwargs
-        assert "max_retries" not in call_kwargs
+        assert call_kwargs["max_retries"] == 5
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
@@ -64,7 +64,6 @@ class TestGitlabWrapperClientKwargs:
                 "token": "test-token",
                 "ssl_verify": True,
                 "timeout": 10,
-                "max_retries": 5,  # session and GraphQL only
                 "obey_rate_limit": True,  # GraphQL only
                 "some_unknown_param": "value",  # Should be filtered out
             }
@@ -81,7 +80,6 @@ class TestGitlabWrapperClientKwargs:
         assert call_kwargs["timeout"] == 10
 
         # Invalid params should NOT be present
-        assert "max_retries" not in call_kwargs
         assert "obey_rate_limit" not in call_kwargs
         assert "some_unknown_param" not in call_kwargs
 
@@ -234,52 +232,33 @@ class TestGitlabWrapperClientKwargs:
 
 class TestGitlabWrapperRetryConfiguration:
     """
-    Tests for the retry configuration of the underlying requests session.
-    Ensures that retry settings (max_retries, backoff_factor, retry_transient_errors)
-    are correctly applied.
+    Retries are done by python-gitlab itself: for 429 (respecting Retry-After) always,
+    and for 5xx and connection errors when retry_transient_errors is enabled.
     """
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
-    @patch("gitlabform.gitlab.Retry")
-    def test_default_retry_configuration(self, mock_retry, mock_python_gitlab, mock_graphql):
-        """Test that default retry configuration values are applied, including the 429 status code"""
-        configuration = configuration_with(
-            {
-                "url": "https://gitlab.example.com",
-                "token": "test-token",
-            }
-        )
+    def test_python_gitlab_defaults_are_used_without_max_retries(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with({"url": "https://gitlab.example.com", "token": "test-token"})
 
         _ = GitlabWrapper(configuration)
 
-        retry_call_kwargs = mock_retry.call_args.kwargs
-        assert retry_call_kwargs["total"] == 3
-        assert retry_call_kwargs["backoff_factor"] == pytest.approx(0.25)
-        expected_status_forcelist = [429, 500, 502, 503, 504] + list(range(520, 531))
-        assert retry_call_kwargs["status_forcelist"] == expected_status_forcelist
+        assert mock_python_gitlab.call_args.kwargs["max_retries"] is None
+        assert "max_retries" not in mock_graphql.call_args.kwargs
+        assert "session" not in mock_python_gitlab.call_args.kwargs
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
-    @patch("gitlabform.gitlab.Retry")
-    def test_custom_retry_configuration(self, mock_retry, mock_python_gitlab, mock_graphql):
-        """Test that custom retry configuration values are applied"""
+    def test_backoff_factor_is_ignored_with_a_warning(self, mock_python_gitlab, mock_graphql, caplog):
         configuration = configuration_with(
-            {
-                "url": "https://gitlab.example.com",
-                "token": "test-token",
-                "max_retries": 10,
-                "backoff_factor": 0.1,
-                "retry_transient_errors": False,
-            }
+            {"url": "https://gitlab.example.com", "token": "test-token", "backoff_factor": 0.5}
         )
 
-        _ = GitlabWrapper(configuration)
+        with caplog.at_level("WARNING"):
+            _ = GitlabWrapper(configuration)
 
-        retry_call_kwargs = mock_retry.call_args.kwargs
-        assert retry_call_kwargs["total"] == 10
-        assert retry_call_kwargs["backoff_factor"] == pytest.approx(0.1)
-        assert retry_call_kwargs["status_forcelist"] == []
+        assert "backoff_factor" in caplog.text
+        assert "backoff_factor" not in mock_python_gitlab.call_args.kwargs
 
 
 class TestGitlabWrapperUrlNormalization:
@@ -357,13 +336,3 @@ class TestGitlabWrapperHeaders:
         _ = GitlabWrapper(configuration)
 
         assert mock_python_gitlab.call_args.kwargs["user_agent"].startswith("GitLabForm/")
-
-    @patch("gitlabform.gitlab.GraphQL")
-    def test_session_sets_no_token_headers(self, mock_graphql):
-        # the auth headers are set by python-gitlab per request, from oauth_token
-        configuration = configuration_with({"url": "https://gitlab.example.com", "token": "test-token"})
-
-        gl = GitlabWrapper(configuration).get_gitlab()
-
-        assert "PRIVATE-TOKEN" not in gl.session.headers
-        assert "Authorization" not in gl.session.headers

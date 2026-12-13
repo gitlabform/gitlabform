@@ -2,7 +2,7 @@ import pytest
 from gitlab import GitlabGetError, GitlabListError
 
 from gitlabform.gitlab.python_gitlab import PythonGitlab
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 
 class TestPythonGitlab:
@@ -200,3 +200,21 @@ class TestPythonGitlab:
             python_gitlab.get_group_id("a_group")
 
         assert e.value.response_code == 403
+
+    # ------------------------------------------------------------------ retries
+
+    @patch("gitlab.Gitlab.http_request")
+    def test_configured_max_retries_is_applied_to_every_request(self, mock_http_request):
+        python_gitlab = PythonGitlab(MagicMock(), url="https://gitlab.example.com", max_retries=0)
+
+        python_gitlab.http_get("/version")
+
+        assert mock_http_request.call_args.kwargs["max_retries"] == 0
+
+    @patch("gitlab.Gitlab.http_request")
+    def test_python_gitlab_default_is_kept_without_max_retries(self, mock_http_request):
+        python_gitlab = PythonGitlab(MagicMock(), url="https://gitlab.example.com")
+
+        python_gitlab.http_get("/version")
+
+        assert "max_retries" not in mock_http_request.call_args.kwargs

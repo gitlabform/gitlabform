@@ -3,6 +3,7 @@ import re
 from typing import Union, Any, Optional, Dict, List
 
 import gitlab.const
+import requests
 from gitlab import Gitlab, GitlabGetError, GitlabListError, GraphQL
 from gitlab.base import RESTObject
 from gitlab.v4.objects import Group, Project, User
@@ -31,6 +32,7 @@ class PythonGitlab(Gitlab):
         user_agent: str = gitlab.const.USER_AGENT,
         retry_transient_errors: bool = False,
         keep_base_url: bool = False,
+        max_retries: Optional[int] = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(
@@ -54,6 +56,13 @@ class PythonGitlab(Gitlab):
         # Python Gitlab GraphQL interface
         # https://python-gitlab.readthedocs.io/en/stable/api-usage-graphql.html
         self.graphql = graphql
+        # python-gitlab only takes max_retries per request, so it is applied here to all of them
+        self._max_retries = max_retries
+
+    def http_request(self, *args: Any, **kwargs: Any) -> requests.Response:
+        if self._max_retries is not None:
+            kwargs.setdefault("max_retries", self._max_retries)
+        return super().http_request(*args, **kwargs)
 
     def log_connection_details(self) -> None:
         version_info = self._get_version_info()

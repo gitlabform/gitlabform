@@ -100,7 +100,7 @@ class AbstractProcessor(ABC):
 
     @staticmethod
     def _should_retry_processor(e: Exception) -> bool:
-        # Most possible failures during processing are handled by the HTTP request retries on the session level,
+        # Most possible failures during processing are handled by the request retries in python-gitlab,
         # but in some cases we cannot do that on that level.
 
         # If we already retried on a request level, don't retry again
