@@ -57,7 +57,7 @@ dev = [
 ]
 # Minimum set of dependencies required to execute the test suite.
 test = [
-    "coverage==7.17.2",
+    "coverage==7.17.3",
     "cryptography==50.0.2",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
@@ -71,7 +71,7 @@ lint = [
     "codespell==2.4.3",
     "mypy==2.4.1",
     "mypy-extensions==1.2.0",
-    "ruff==0.17.4",
+    "ruff==0.17.5",
     "types-requests==2.33.0.20261030",
 ]
 # Documentation generation stack.
