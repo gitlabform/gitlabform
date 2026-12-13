@@ -20,7 +20,7 @@
       
       
       <link rel="icon" href="../../gitlabform-logo-favicon.png">
-      <meta name="generator" content="zensical-0.0.73">
+      <meta name="generator" content="zensical-0.1.1">
     
     
       
@@ -31,7 +31,7 @@
       
         
       
-      <link rel="stylesheet" href="../../assets/stylesheets/classic/main.94dd801d.min.css">
+      <link rel="stylesheet" href="../../assets/stylesheets/classic/main.0006804e.min.css">
       
         
           
@@ -859,10 +859,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#configuration" class="md-nav__link">
+  <a href="#group-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Configuration
+        Group Configuration
       </span>
     </span>
   </a>
@@ -870,10 +870,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#rules" class="md-nav__link">
+  <a href="#project-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Rules
+        Project Configuration
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#project-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Project Rules
       </span>
     </span>
   </a>
@@ -1522,10 +1533,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#configuration" class="md-nav__link">
+  <a href="#group-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Configuration
+        Group Configuration
       </span>
     </span>
   </a>
@@ -1533,10 +1544,21 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#rules" class="md-nav__link">
+  <a href="#project-configuration" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        Rules
+        Project Configuration
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#project-rules" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Project Rules
       </span>
     </span>
   </a>
@@ -1579,15 +1601,33 @@
 <p class="admonition-title">Info</p>
 <p>This section requires GitLab Premium (paid). (This is a GitLab's limitation, not GitLabForm's.)</p>
 </div>
-<p>These sections' purpose is to manage the project-Level Merge Requests <strong>configuration</strong> and <strong>rules</strong>.</p>
-<h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
+<p>These sections' purpose is to manage the group-level and the project-level Merge Requests <strong>configuration</strong> and <strong>rules</strong>.</p>
+<h2 id="group-configuration">Group Configuration<a class="headerlink" href="#group-configuration" title="Permanent link">&para;</a></h2>
+<p>The section <code>group_merge_requests_approvals</code> keys are as documented at GitLab's <a href="https://docs.gitlab.com/api/merge_request_approval_settings/#update-group-mr-approval-settings">Merge request approval settings API, update group MR approval settings</a>.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>GitLab supports these settings <strong>only for top-level groups</strong> - it replies with <code>403 Forbidden</code>
+for subgroups. (This is a GitLab's limitation, not GitLabForm's - note that it is not mentioned
+in the GitLab API docs linked above.) Set these settings on the top-level group - they cascade
+down to all its subgroups and projects.</p>
+</div>
+<p>Example:</p>
+<div class="highlight"><pre><span></span><code><span class="nt">projects_and_groups</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">group_1/*</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">group_merge_requests_approvals</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">allow_author_approval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">      </span><span class="nt">allow_committer_approval</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">      </span><span class="nt">allow_overrides_to_approver_list_per_merge_request</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">      </span><span class="nt">retain_approvals_on_push</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</code></pre></div>
+<h2 id="project-configuration">Project Configuration<a class="headerlink" href="#project-configuration" title="Permanent link">&para;</a></h2>
 <p>The section <code>merge_requests_approvals</code> keys are as documented at GitLab's <a href="https://docs.gitlab.com/ee/api/merge_request_approvals.html#change-configuration">project-level Merge Request approvals API, change configuration</a>.</p>
 <p>Note that under it the deprecated key <code>approvals_before_merge</code> is NOT allowed in GitLabForm - please use the <code>approvals_required</code> field in the specific rules instead (see below.)</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Some Merge Requests-related settings are also set in the <a href="../settings/#project-settings">project settings</a>.</p>
 </div>
-<h2 id="rules">Rules<a class="headerlink" href="#rules" title="Permanent link">&para;</a></h2>
+<h2 id="project-rules">Project Rules<a class="headerlink" href="#project-rules" title="Permanent link">&para;</a></h2>
 <p>In the <code>merge_requests_approval_rules</code> section, key names are just any labels, except if the key name is <code>enforce</code> and is set to <code>true</code> - then only the rules defined here will remain in the project, all other will be deleted.</p>
 <p>Under each key the contents are as documented at GitLab's <a href="https://docs.gitlab.com/ee/api/merge_request_approvals.html#create-project-level-rule">project-level Merge Request approvals API, create project-level rule</a>, but additionally, you may use these keys:</p>
 <ul>
@@ -1733,10 +1773,10 @@ This is GitLab's limitation, not GitLabForm's.</p>
       
         
         
-      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.indexes"],"redirect":null,"search":"../../assets/javascripts/workers/search.c47bb847.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+      <script id="__config" type="application/json">{"annotate":null,"base":"../..","features":["navigation.indexes"],"redirect":null,"search":"../../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../../assets/javascripts/bundle.77dd0ce9.min.js"></script>
+      <script src="../../assets/javascripts/bundle.3cb411a8.min.js"></script>
       
     
   </body>
