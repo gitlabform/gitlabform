@@ -26,7 +26,7 @@ def restore_application_settings(gl):
 
 
 class TestApplicationSettings:
-    def test__can_set_2fa_application_settings(self, gl, project):
+    def test__can_set_2fa_application_settings(self, gl):
         initial_settings = gl.settings.get()
         assert initial_settings is not None
         assert initial_settings.require_two_factor_authentication is False
@@ -38,7 +38,7 @@ class TestApplicationSettings:
             two_factor_grace_period: 2
         """
 
-        run_gitlabform(config_app_settings, project)
+        run_gitlabform(config_app_settings, "ALL_DEFINED")
 
         updated_settings = gl.settings.get()
         assert updated_settings is not None
@@ -91,25 +91,6 @@ class TestApplicationSettings:
 
         # Check we printed out "No update" as a proxy for checking no api calls made via python-gitlab
         assert "No update needed for Application Settings" in caplog.text
-
-    def test__can_set_application_settings_with_only_application_config(self, gl):
-        initial_settings = gl.settings.get()
-        assert initial_settings is not None
-        assert initial_settings.require_two_factor_authentication is False
-
-        config_app_settings = """
-        application:
-          settings:
-            require_two_factor_authentication: true
-            two_factor_grace_period: 2
-        """
-
-        run_gitlabform(config_app_settings, "ALL_DEFINED")
-
-        updated_settings = gl.settings.get()
-        assert updated_settings is not None
-        assert updated_settings.require_two_factor_authentication is True
-        assert updated_settings.two_factor_grace_period == 2
 
     def test__fails_without_application_and_projects_and_groups(self, gl):
         config_without_anything_to_do = """
