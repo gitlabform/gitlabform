@@ -138,7 +138,13 @@ class PythonGitlab(Gitlab):
         return user.id
 
     def get_group_id(self, groupname) -> int:
-        group = self.get_group_by_path_cached(groupname)
+        try:
+            group = self.get_group_by_path_cached(groupname)
+        except GitlabGetError as e:
+            if e.response_code != 404:
+                raise
+            # GitLab's own message doesn't say which group was not found
+            raise GitlabGetError("No group found when getting '%s'" % groupname, 404) from e
         return group.id
 
     def get_project_id(self, name) -> int:

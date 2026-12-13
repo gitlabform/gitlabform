@@ -181,3 +181,22 @@ class TestPythonGitlab:
 
         with pytest.raises(GitlabGetError):
             python_gitlab.get_user_id("ghost")
+
+    def test_get_group_id_reports_a_missing_group_by_name(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        python_gitlab.groups.get = MagicMock(side_effect=GitlabGetError("404 Group Not Found", 404))
+
+        with pytest.raises(GitlabGetError) as e:
+            python_gitlab.get_group_id("my/typo-group")
+
+        assert e.value.response_code == 404
+        assert "my/typo-group" in e.value.error_message
+
+    def test_get_group_id_reraises_other_errors_unchanged(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        python_gitlab.groups.get = MagicMock(side_effect=GitlabGetError("403 Forbidden", 403))
+
+        with pytest.raises(GitlabGetError) as e:
+            python_gitlab.get_group_id("a_group")
+
+        assert e.value.response_code == 403
