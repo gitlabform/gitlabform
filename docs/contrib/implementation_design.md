@@ -84,7 +84,7 @@ This package contains two things:
   convenience methods and caching used throughout the app. This is the place to add shared helpers
   for calling the GitLab API.
 * `__init__.py` - the `GitlabWrapper` class, which reads the `gitlab` section of the app
-  configuration, sets up the HTTP session and constructs the single `PythonGitlab` instance
+  configuration and constructs the single `PythonGitlab` instance
   that is shared by the processors, the providers and the configuration transformers.
 
 Do not add plain REST client code: new code should use `python-gitlab`, through `PythonGitlab`.

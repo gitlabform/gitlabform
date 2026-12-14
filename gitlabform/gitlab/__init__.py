@@ -95,18 +95,13 @@ class GitlabWrapper:
 
         graphql_kwargs = {k: v for k, v in gitlab_config.items() if k in self.GRAPHQL_PARAMS}
         # the GraphQL client always sends its token as a Bearer token
-        graphql_kwargs["token"] = gitlab_config["token"] or next(iter(auth_kwargs.values()), None)
+        graphql_kwargs["token"] = next(iter(auth_kwargs.values()), None)
         graphql = GraphQL(**graphql_kwargs)
 
         extra_gitlab_kwargs = {
-            # without this list calls use the server default page size of 20;
-            # the legacy REST layer always requested pages of 100
+            # fewer requests for paginated lists than the server default of 20
             "per_page": 100,
-            **{
-                k: v
-                for k, v in gitlab_config.items()
-                if k in self.GITLAB_CLIENT_PARAMS and k not in self.AUTH_PARAMS and k != "token"
-            },
+            **{k: v for k, v in gitlab_config.items() if k in self.GITLAB_CLIENT_PARAMS and k not in self.AUTH_PARAMS},
             **auth_kwargs,
         }
 

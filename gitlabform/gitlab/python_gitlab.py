@@ -104,15 +104,10 @@ class PythonGitlab(Gitlab):
         Returns:
             bool: True if server version is >= min_version, False otherwise
         """
-        current_version = "0.0.0"
-
-        server_version = self._get_version_info().get("version", "unknown")
-        if server_version != "unknown":
-            sem_ver_regex = r"^\d*\.\d*\.\d*"
-            # Get the pure semantic version from the server version, for example Gitlab will return 18.2.1-ee
-            match = re.search(sem_ver_regex, server_version)
-            if match:
-                current_version = match.group()
+        server_version = self._get_version_info().get("version", "")
+        # Get the pure semantic version from the server version, for example Gitlab will return 18.2.1-ee
+        match = re.search(r"^\d*\.\d*\.\d*", server_version)
+        current_version = match.group() if match else "0.0.0"
 
         if isinstance(min_version, str):
             min_version = version.parse(min_version)
@@ -252,7 +247,9 @@ class PythonGitlab(Gitlab):
     def _get_json_object(self, path: str) -> Dict:
         # python-gitlab returns the raw response when it isn't JSON, f.e. when the URL points
         # at an SSO login page instead of the GitLab API, which must not pass as a connection
-        result = self.http_get(path)
+        # The connection check at startup should fail fast when GitLab can't be reached,
+        # instead of waiting for python-gitlab's default of 10 retries (over 100 seconds)
+        result = self.http_get(path, max_retries=self._request_defaults.get("max_retries", 3))
         if not isinstance(result, dict):
             raise GitlabParsingError(f"The response from '{self.api_url}{path}' is not a GitLab API response")
         return result

@@ -112,7 +112,7 @@ class TestGitlabWrapperClientKwargs:
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
     def test_per_page_defaults_to_100(self, mock_python_gitlab, mock_graphql):
-        """Test that per_page defaults to 100, like the legacy REST layer did"""
+        """Test that per_page defaults to 100, to need fewer requests for paginated lists"""
         configuration = configuration_with(
             {
                 "url": "https://gitlab.example.com",

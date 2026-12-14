@@ -165,7 +165,8 @@ class TestPythonGitlab:
         assert not python_gitlab.is_version_at_least("18.3")
         assert python_gitlab.is_version_less_than("19")
         # the version info is fetched once and cached
-        python_gitlab.http_get.assert_called_once_with("/version")
+        python_gitlab.http_get.assert_called_once()
+        assert python_gitlab.http_get.call_args.args == ("/version",)
 
     def test_enterprise_flag_comes_from_the_version_endpoint(self):
         python_gitlab = PythonGitlab(MagicMock())
@@ -254,3 +255,23 @@ class TestPythonGitlab:
         python_gitlab.http_get("/version")
 
         assert mock_http_request.call_args.kwargs["obey_rate_limit"] is False
+
+    @patch("gitlab.Gitlab.http_request")
+    def test_connection_check_fails_fast_by_default(self, mock_http_request):
+        mock_http_request.side_effect = GitlabParsingError("stop")
+        python_gitlab = PythonGitlab(MagicMock(), url="https://gitlab.example.com")
+
+        with pytest.raises(GitlabParsingError):
+            python_gitlab.log_connection_details()
+
+        assert mock_http_request.call_args.kwargs["max_retries"] == 3
+
+    @patch("gitlab.Gitlab.http_request")
+    def test_connection_check_uses_the_configured_max_retries(self, mock_http_request):
+        mock_http_request.side_effect = GitlabParsingError("stop")
+        python_gitlab = PythonGitlab(MagicMock(), url="https://gitlab.example.com", max_retries=0)
+
+        with pytest.raises(GitlabParsingError):
+            python_gitlab.log_connection_details()
+
+        assert mock_http_request.call_args.kwargs["max_retries"] == 0
