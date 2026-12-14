@@ -45,7 +45,7 @@ class AccessLevel(enum.IntEnum):
 
 class GitlabWrapper:
     # Parameters accepted by python-gitlab's Gitlab.__init__
-    # Other config keys (like max_retries) are handled separately
+    # Other config keys (like max_retries and obey_rate_limit) are handled separately
     # or passed to specific components like GraphQL
     GITLAB_CLIENT_PARAMS = set(inspect.signature(GitlabClient.__init__).parameters.keys()) - {"self"}
 
@@ -85,6 +85,12 @@ class GitlabWrapper:
                 " python-gitlab uses its own backoff, and the Retry-After header when GitLab sends it."
             )
 
+        # so that GitLab admins can recognize the requests made by GitLabForm
+        gitlab_config.setdefault(
+            "user_agent",
+            f"GitLabForm/{package_version('gitlabform')} (python-gitlab/{package_version('python-gitlab')})",
+        )
+
         auth_kwargs = self._get_auth_kwargs(gitlab_config)
 
         graphql_kwargs = {k: v for k, v in gitlab_config.items() if k in self.GRAPHQL_PARAMS}
@@ -96,8 +102,6 @@ class GitlabWrapper:
             # without this list calls use the server default page size of 20;
             # the legacy REST layer always requested pages of 100
             "per_page": 100,
-            # so that GitLab admins can recognize the requests made by GitLabForm
-            "user_agent": f"GitLabForm/{package_version('gitlabform')} (python-gitlab/{package_version('python-gitlab')})",
             **{
                 k: v
                 for k, v in gitlab_config.items()
@@ -111,6 +115,7 @@ class GitlabWrapper:
                 api_version="4",
                 graphql=graphql,
                 max_retries=gitlab_config.get("max_retries"),
+                obey_rate_limit=gitlab_config.get("obey_rate_limit"),
                 **extra_gitlab_kwargs,
             )
         except ValueError as e:

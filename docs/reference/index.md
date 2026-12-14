@@ -71,9 +71,14 @@ Any additional parameters specified under `gitlab:` will be passed to the [pytho
 See the parameters supported by python-gitlab REST API and GraphQL client in <https://github.com/python-gitlab/python-gitlab/blob/main/docs/api-usage-advanced.rst>.
 
 **Retries:** python-gitlab retries requests that get a 429 (Too Many Requests), waiting as long as GitLab asks in
-the `Retry-After` header. With `retry_transient_errors` enabled, it also retries 5xx responses and connection errors,
+the `Retry-After` header, unless `obey_rate_limit` is set to `false`. With `retry_transient_errors` enabled, it also retries 5xx responses and connection errors,
 with an exponential backoff. `max_retries` sets the maximum number of retries per request for both the REST and the
 GraphQL client; without it, python-gitlab's default of 10 is used.
+
+**Authentication:** the `token` is sent as a Bearer token in the `Authorization` header, which GitLab accepts for
+both personal and OAuth2 access tokens. If a proxy in front of GitLab strips that header, leave `token` and
+`GITLAB_TOKEN` unset and use python-gitlab's `private_token` parameter instead, which is sent in the `PRIVATE-TOKEN`
+header. When `token` is set, it takes precedence over `private_token`, `oauth_token` and `job_token`.
 
 **Default parameters for python-gitlab clients used by GitLabForm:**
 

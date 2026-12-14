@@ -4,7 +4,7 @@ from typing import Union, Any, Optional, Dict, List
 
 import gitlab.const
 import requests
-from gitlab import Gitlab, GitlabGetError, GitlabListError, GraphQL
+from gitlab import Gitlab, GitlabGetError, GitlabListError, GitlabParsingError, GraphQL
 from gitlab.base import RESTObject
 from gitlab.v4.objects import Group, Project, User
 from packaging import version
@@ -33,6 +33,7 @@ class PythonGitlab(Gitlab):
         retry_transient_errors: bool = False,
         keep_base_url: bool = False,
         max_retries: Optional[int] = None,
+        obey_rate_limit: Optional[bool] = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(
@@ -56,12 +57,16 @@ class PythonGitlab(Gitlab):
         # Python Gitlab GraphQL interface
         # https://python-gitlab.readthedocs.io/en/stable/api-usage-graphql.html
         self.graphql = graphql
-        # python-gitlab only takes max_retries per request, so it is applied here to all of them
-        self._max_retries = max_retries
+        # python-gitlab only takes these per request, so they are applied here to all of them
+        self._request_defaults = {
+            name: value
+            for name, value in {"max_retries": max_retries, "obey_rate_limit": obey_rate_limit}.items()
+            if value is not None
+        }
 
     def http_request(self, *args: Any, **kwargs: Any) -> requests.Response:
-        if self._max_retries is not None:
-            kwargs.setdefault("max_retries", self._max_retries)
+        for name, value in self._request_defaults.items():
+            kwargs.setdefault(name, value)
         return super().http_request(*args, **kwargs)
 
     def log_connection_details(self) -> None:
@@ -83,8 +88,7 @@ class PythonGitlab(Gitlab):
     @functools.lru_cache()
     def _get_version_info(self) -> Dict:
         # the /version endpoint also contains the enterprise flag, unlike python-gitlab's version()
-        version_info = self.http_get("/version")
-        return version_info if isinstance(version_info, dict) else {}
+        return self._get_json_object("/version")
 
     @property
     def enterprise(self) -> bool:
@@ -243,8 +247,15 @@ class PythonGitlab(Gitlab):
 
     @functools.lru_cache()
     def _get_current_user(self) -> Dict:
-        current_user = self.http_get("/user")
-        return current_user if isinstance(current_user, dict) else {}
+        return self._get_json_object("/user")
+
+    def _get_json_object(self, path: str) -> Dict:
+        # python-gitlab returns the raw response when it isn't JSON, f.e. when the URL points
+        # at an SSO login page instead of the GitLab API, which must not pass as a connection
+        result = self.http_get(path)
+        if not isinstance(result, dict):
+            raise GitlabParsingError(f"The response from '{self.api_url}{path}' is not a GitLab API response")
+        return result
 
     def _is_admin(self) -> bool:
         return bool(self._get_current_user().get("is_admin", False))

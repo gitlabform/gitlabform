@@ -1,5 +1,5 @@
 import pytest
-from gitlab import GitlabGetError, GitlabListError
+from gitlab import GitlabGetError, GitlabListError, GitlabParsingError
 
 from gitlabform.gitlab.python_gitlab import PythonGitlab
 from unittest.mock import MagicMock, patch
@@ -238,3 +238,19 @@ class TestPythonGitlab:
         python_gitlab.get_group_by_path_cached("g")
         assert python_gitlab.projects.get.call_count == 2
         assert python_gitlab.groups.get.call_count == 2
+
+    def test_a_non_json_version_response_is_not_a_gitlab_connection(self):
+        # f.e. when the URL points at an SSO login page that answers with HTML and a 200
+        python_gitlab = PythonGitlab(MagicMock(), url="https://gitlab.example.com")
+        python_gitlab.http_get = MagicMock(return_value=MagicMock(name="raw requests.Response"))
+
+        with pytest.raises(GitlabParsingError):
+            python_gitlab.log_connection_details()
+
+    @patch("gitlab.Gitlab.http_request")
+    def test_configured_obey_rate_limit_is_applied_to_every_request(self, mock_http_request):
+        python_gitlab = PythonGitlab(MagicMock(), url="https://gitlab.example.com", obey_rate_limit=False)
+
+        python_gitlab.http_get("/version")
+
+        assert mock_http_request.call_args.kwargs["obey_rate_limit"] is False

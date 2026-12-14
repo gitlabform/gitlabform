@@ -64,7 +64,7 @@ class TestGitlabWrapperClientKwargs:
                 "token": "test-token",
                 "ssl_verify": True,
                 "timeout": 10,
-                "obey_rate_limit": True,  # GraphQL only
+                "fetch_schema_from_transport": True,  # GraphQL only
                 "some_unknown_param": "value",  # Should be filtered out
             }
         )
@@ -80,7 +80,7 @@ class TestGitlabWrapperClientKwargs:
         assert call_kwargs["timeout"] == 10
 
         # Invalid params should NOT be present
-        assert "obey_rate_limit" not in call_kwargs
+        assert "fetch_schema_from_transport" not in call_kwargs
         assert "some_unknown_param" not in call_kwargs
 
     @patch("gitlabform.gitlab.GraphQL")
@@ -260,6 +260,18 @@ class TestGitlabWrapperRetryConfiguration:
         assert "backoff_factor" in caplog.text
         assert "backoff_factor" not in mock_python_gitlab.call_args.kwargs
 
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
+    def test_obey_rate_limit_is_passed_to_both_clients(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with(
+            {"url": "https://gitlab.example.com", "token": "test-token", "obey_rate_limit": False}
+        )
+
+        _ = GitlabWrapper(configuration)
+
+        assert mock_python_gitlab.call_args.kwargs["obey_rate_limit"] is False
+        assert mock_graphql.call_args.kwargs["obey_rate_limit"] is False
+
 
 class TestGitlabWrapperUrlNormalization:
     """
@@ -336,6 +348,27 @@ class TestGitlabWrapperHeaders:
         _ = GitlabWrapper(configuration)
 
         assert mock_python_gitlab.call_args.kwargs["user_agent"].startswith("GitLabForm/")
+
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
+    def test_graphql_client_also_identifies_as_gitlabform(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with({"url": "https://gitlab.example.com", "token": "test-token"})
+
+        _ = GitlabWrapper(configuration)
+
+        assert mock_graphql.call_args.kwargs["user_agent"].startswith("GitLabForm/")
+
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
+    def test_user_agent_from_the_config_wins_for_both_clients(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with(
+            {"url": "https://gitlab.example.com", "token": "test-token", "user_agent": "my-agent"}
+        )
+
+        _ = GitlabWrapper(configuration)
+
+        assert mock_python_gitlab.call_args.kwargs["user_agent"] == "my-agent"
+        assert mock_graphql.call_args.kwargs["user_agent"] == "my-agent"
 
 
 class TestGitlabWrapperAuthParams:
