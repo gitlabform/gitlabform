@@ -375,16 +375,30 @@ class TestGitlabWrapperAuthParams:
     @patch.dict(os.environ, {"GITLAB_TOKEN": "env-token"})
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
-    def test_token_wins_over_an_explicit_private_token(self, mock_python_gitlab, mock_graphql):
+    def test_token_wins_over_an_explicit_private_token(self, mock_python_gitlab, mock_graphql, caplog):
         # python-gitlab rejects more than one kind of token, so the explicit one is dropped
         configuration = configuration_with({"url": "https://gitlab.example.com", "private_token": "other"})
 
-        _ = GitlabWrapper(configuration)
+        with caplog.at_level("WARNING"):
+            _ = GitlabWrapper(configuration)
 
         call_kwargs = mock_python_gitlab.call_args.kwargs
         assert call_kwargs["oauth_token"] == "env-token"
         assert "private_token" not in call_kwargs
         assert mock_graphql.call_args.kwargs["token"] == "env-token"
+        # without this the user wouldn't know why their private_token isn't used
+        assert "Ignoring private_token" in caplog.text
+
+    @patch.dict(os.environ, {"GITLAB_TOKEN": "env-token"})
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
+    def test_no_warning_when_only_token_is_set(self, mock_python_gitlab, mock_graphql, caplog):
+        configuration = configuration_with({"url": "https://gitlab.example.com"})
+
+        with caplog.at_level("WARNING"):
+            _ = GitlabWrapper(configuration)
+
+        assert "Ignoring" not in caplog.text
 
     @patch.dict(os.environ, {"GITLAB_TOKEN": ""})
     @patch("gitlabform.gitlab.GraphQL")

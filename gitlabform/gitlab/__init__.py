@@ -125,6 +125,12 @@ class GitlabWrapper:
             # both as a Bearer token, but only the first in the PRIVATE-TOKEN header, so it is
             # passed as python-gitlab's oauth_token, which sends it as a Bearer token. It wins
             # over any python-gitlab token parameter that is also set, as it did before.
+            ignored = sorted(k for k in cls.AUTH_PARAMS if gitlab_config.get(k))
+            if ignored:
+                warning(
+                    f"Ignoring {', '.join(ignored)} in the 'gitlab' section of the config, as 'token' (or the"
+                    " GITLAB_TOKEN environment variable) is set and takes precedence."
+                )
             return {"oauth_token": gitlab_config["token"]}
 
         # without a token, f.e. private_token can be used to send the PRIVATE-TOKEN header,
