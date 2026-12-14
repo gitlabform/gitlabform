@@ -103,7 +103,8 @@ class AbstractProcessor(ABC):
         # Most possible failures during processing are handled by the request retries in python-gitlab,
         # but in some cases we cannot do that on that level.
 
-        # If we already retried on a request level, don't retry again
+        # GitLab could not be reached, which python-gitlab already retried when retry_transient_errors
+        # is enabled; when it is disabled, the user asked not to retry these, so don't retry either
         if "Max retries exceeded with url" in str(e):
             return False
 
