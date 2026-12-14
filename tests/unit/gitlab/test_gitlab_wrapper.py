@@ -336,3 +336,43 @@ class TestGitlabWrapperHeaders:
         _ = GitlabWrapper(configuration)
 
         assert mock_python_gitlab.call_args.kwargs["user_agent"].startswith("GitLabForm/")
+
+
+class TestGitlabWrapperAuthParams:
+    @patch.dict(os.environ, {"GITLAB_TOKEN": "env-token"})
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
+    def test_token_wins_over_an_explicit_private_token(self, mock_python_gitlab, mock_graphql):
+        # python-gitlab rejects more than one kind of token, so the explicit one is dropped
+        configuration = configuration_with({"url": "https://gitlab.example.com", "private_token": "other"})
+
+        _ = GitlabWrapper(configuration)
+
+        call_kwargs = mock_python_gitlab.call_args.kwargs
+        assert call_kwargs["oauth_token"] == "env-token"
+        assert "private_token" not in call_kwargs
+        assert mock_graphql.call_args.kwargs["token"] == "env-token"
+
+    @patch.dict(os.environ, {"GITLAB_TOKEN": ""})
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
+    def test_explicit_private_token_is_used_without_a_token(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with({"url": "https://gitlab.example.com", "private_token": "pat"})
+
+        _ = GitlabWrapper(configuration)
+
+        call_kwargs = mock_python_gitlab.call_args.kwargs
+        assert call_kwargs["private_token"] == "pat"
+        assert "oauth_token" not in call_kwargs
+        # the GraphQL client has no other way to authenticate
+        assert mock_graphql.call_args.kwargs["token"] == "pat"
+
+    @patch.dict(os.environ, {"GITLAB_TOKEN": ""})
+    @patch("gitlabform.gitlab.GraphQL")
+    def test_more_than_one_kind_of_token_is_an_invalid_config(self, mock_graphql):
+        configuration = configuration_with(
+            {"url": "https://gitlab.example.com", "private_token": "a", "job_token": "b"}
+        )
+
+        with pytest.raises(SystemExit):
+            GitlabWrapper(configuration)

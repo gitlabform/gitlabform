@@ -52,6 +52,9 @@ class GitlabWrapper:
     # Parameters accepted by python-gitlab's GraphQL.__init__
     GRAPHQL_PARAMS = set(inspect.signature(GraphQL.__init__).parameters.keys()) - {"self"}
 
+    # python-gitlab token parameters; Bandit flags these as hardcoded secrets, but they are only names
+    AUTH_PARAMS = {"private_token", "oauth_token", "job_token"}  # nosec B105
+
     def __init__(self, configuration: Configuration):
         default_gitlab_config = {
             "url": os.getenv("GITLAB_URL"),
@@ -82,39 +85,51 @@ class GitlabWrapper:
                 " python-gitlab uses its own backoff, and the Retry-After header when GitLab sends it."
             )
 
+        auth_kwargs = self._get_auth_kwargs(gitlab_config)
+
         graphql_kwargs = {k: v for k, v in gitlab_config.items() if k in self.GRAPHQL_PARAMS}
+        # the GraphQL client always sends its token as a Bearer token
+        graphql_kwargs["token"] = gitlab_config["token"] or next(iter(auth_kwargs.values()), None)
         graphql = GraphQL(**graphql_kwargs)
 
-        default_gitlab_kwargs = {
+        extra_gitlab_kwargs = {
             # without this list calls use the server default page size of 20;
             # the legacy REST layer always requested pages of 100
             "per_page": 100,
             # so that GitLab admins can recognize the requests made by GitLabForm
             "user_agent": f"GitLabForm/{package_version('gitlabform')} (python-gitlab/{package_version('python-gitlab')})",
-        }
-        renamed_gitlab_kwargs = {
-            # The token can be a personal access token or an OAuth2 access token. GitLab accepts
-            # both as a Bearer token, while it accepts only the first in the PRIVATE-TOKEN header,
-            # so it is passed as python-gitlab's oauth_token, which sends it as a Bearer token.
-            # Bandit complains about this being a hardcoded secret, but it only renames a config key.
-            "token": "oauth_token",  # nosec B105
-        }
-        extra_gitlab_kwargs = {
-            **default_gitlab_kwargs,
             **{
                 k: v
                 for k, v in gitlab_config.items()
-                if k not in renamed_gitlab_kwargs and k in self.GITLAB_CLIENT_PARAMS
+                if k in self.GITLAB_CLIENT_PARAMS and k not in self.AUTH_PARAMS and k != "token"
             },
-            **{renamed_gitlab_kwargs[k]: v for k, v in gitlab_config.items() if k in renamed_gitlab_kwargs},
+            **auth_kwargs,
         }
 
-        self._gitlab: PythonGitlab = PythonGitlab(
-            api_version="4",
-            graphql=graphql,
-            max_retries=gitlab_config.get("max_retries"),
-            **extra_gitlab_kwargs,
-        )
+        try:
+            self._gitlab: PythonGitlab = PythonGitlab(
+                api_version="4",
+                graphql=graphql,
+                max_retries=gitlab_config.get("max_retries"),
+                **extra_gitlab_kwargs,
+            )
+        except ValueError as e:
+            # python-gitlab rejects f.e. more than one kind of token
+            critical(f"Invalid 'gitlab' section in the config: {e}")
+            sys.exit(EXIT_INVALID_INPUT)
+
+    @classmethod
+    def _get_auth_kwargs(cls, gitlab_config: dict) -> dict:
+        if gitlab_config["token"]:
+            # The token can be a personal access token or an OAuth2 access token. GitLab accepts
+            # both as a Bearer token, but only the first in the PRIVATE-TOKEN header, so it is
+            # passed as python-gitlab's oauth_token, which sends it as a Bearer token. It wins
+            # over any python-gitlab token parameter that is also set, as it did before.
+            return {"oauth_token": gitlab_config["token"]}
+
+        # without a token, f.e. private_token can be used to send the PRIVATE-TOKEN header,
+        # for setups where a proxy strips the Authorization header
+        return {k: v for k, v in gitlab_config.items() if k in cls.AUTH_PARAMS and v}
 
     def get_gitlab(self) -> PythonGitlab:
         return self._gitlab
