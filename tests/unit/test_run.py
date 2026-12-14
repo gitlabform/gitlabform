@@ -2,6 +2,7 @@ from unittest.mock import MagicMock
 
 from gitlabform import GitLabForm
 from gitlabform.configuration import Configuration
+from gitlabform.lists import Groups, Projects
 
 CONFIG = """
 projects_and_groups:
@@ -33,7 +34,15 @@ def make_gitlabform(groups: list, projects: list) -> GitLabForm:
     gf.application_processors = MagicMock()
     gf.group_processors = MagicMock()
     gf.project_processors = MagicMock()
-    gf._get_groups_and_projects = MagicMock(return_value=(projects, groups))
+    requested_groups = Groups()
+    requested_groups.add_requested(groups)
+    requested_projects = Projects()
+    requested_projects.add_requested(projects)
+    gf.groups_provider = MagicMock()
+    gf.groups_provider.get_groups.return_value = requested_groups
+    gf.projects_provider = MagicMock()
+    gf.projects_provider.get_projects.return_value = requested_projects
+    gf.groups_and_projects_filters = MagicMock()
     return gf
 
 
