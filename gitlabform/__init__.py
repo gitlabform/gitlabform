@@ -455,6 +455,7 @@ class GitLabForm:
                 )
                 continue
 
+            self.gl.clear_entity_caches()
             group_configuration = self.configuration.get_effective_config_for_group(group)
 
             effective_configuration.add_placeholder(group)
@@ -514,6 +515,7 @@ class GitLabForm:
                 )
                 continue
 
+            self.gl.clear_entity_caches()
             project_configuration = self.configuration.get_effective_config_for_project(project_and_group)
 
             effective_configuration.add_placeholder(project_and_group)

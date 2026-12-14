@@ -218,3 +218,23 @@ class TestPythonGitlab:
         python_gitlab.http_get("/version")
 
         assert "max_retries" not in mock_http_request.call_args.kwargs
+
+    # ------------------------------------------------------------------ caching
+
+    def test_clear_entity_caches_makes_the_next_lookups_fetch_again(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        python_gitlab.projects.get = MagicMock(return_value=self._project("g/p"))
+        python_gitlab.groups.get = MagicMock(return_value=self._group("g"))
+
+        python_gitlab.get_project_by_path_cached("g/p")
+        python_gitlab.get_project_by_path_cached("g/p")
+        python_gitlab.get_group_by_path_cached("g")
+        python_gitlab.get_group_by_path_cached("g")
+        assert python_gitlab.projects.get.call_count == 1
+        assert python_gitlab.groups.get.call_count == 1
+
+        python_gitlab.clear_entity_caches()
+        python_gitlab.get_project_by_path_cached("g/p")
+        python_gitlab.get_group_by_path_cached("g")
+        assert python_gitlab.projects.get.call_count == 2
+        assert python_gitlab.groups.get.call_count == 2

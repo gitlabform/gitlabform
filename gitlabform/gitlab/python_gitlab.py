@@ -160,6 +160,13 @@ class PythonGitlab(Gitlab):
         project = self.get_project_by_path_cached(name)
         return project.id
 
+    def clear_entity_caches(self) -> None:
+        # The cached group and project objects are compared against and changed in place by the
+        # processors, so each entity has to start with fresh ones; otherwise objects fetched when
+        # building the lists at the start of a long run would be used hours later.
+        PythonGitlab.get_project_by_path_cached.cache_clear()
+        PythonGitlab.get_group_by_path_cached.cache_clear()
+
     @functools.lru_cache()
     def get_project_by_path_cached(self, name: str, lazy: bool = False) -> Project:
         project: Project = self.projects.get(name, lazy)
