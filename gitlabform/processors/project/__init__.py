@@ -74,9 +74,9 @@ class ProjectProcessors(AbstractProcessors):
             SchedulesProcessor(gitlab),
             ProjectBadgesProcessor(gitlab),
             ResourceGroupsProcessor(gitlab),
-            DeployFreezesProcessor(gitlab),
             ProtectedEnvironmentsProcessor(gitlab),
             MergeRequestsApprovals(gitlab),
             MergeRequestsApprovalRules(gitlab),
             RemoteMirrorsProcessor(gitlab),
+            DeployFreezesProcessor(gitlab),
         ]

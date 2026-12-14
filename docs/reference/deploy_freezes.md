@@ -2,46 +2,47 @@
 
 This section purpose is to manage the project [Deploy freezes](https://docs.gitlab.com/ee/user/project/releases/#prevent-unintentional-releases-by-setting-a-deploy-freeze) (aka freeze periods).
 
-Freeze periods are defined as a list under the `periods` key. Each period takes the parameters described at [create a freeze period](https://docs.gitlab.com/ee/api/freeze_periods.html#create-a-freeze-period): `freeze_start`, `freeze_end` (both cron expressions) and the optional `cron_timezone` (defaults to `UTC`).
+Key names here are just any labels, except if the key name is `enforce` and is set to `true` - then only the freeze periods defined here will remain in the project, all others will be deleted. `enforce: true` without any freeze period deletes all of them.
 
-The `periods` list is required. Periods missing in GitLab are created. GitLab freeze periods have no name, so a period is identified by all of its 3 values: changing a value is equivalent to adding a new period.
+The values are the parameters described at [create a freeze period](https://docs.gitlab.com/ee/api/freeze_periods.html#create-a-freeze-period): `freeze_start`, `freeze_end` (both cron expressions) and `cron_timezone`.
 
-When `enforce` is set to `true`, the periods that exist in GitLab but are not in the list are deleted, so the list becomes the complete list of freeze periods of the project. Use `enforce: true` with an empty list (`periods: []`) to delete all of them.
+!!! warning
 
-If GitLab has several identical copies of a period from the list, only one is kept, even without `enforce`.
+    GitLabForm sets `cron_timezone` to `UTC` when it is omitted. The GitLab API documents this parameter as optional, but rejects a freeze period created without it.
 
-!!! note
-
-    The `periods` list is not merged with the one inherited from a more general level (e.g. `group/*`) - a more specific list replaces it.
+GitLab freeze periods have no name, so the labels exist only in the configuration: a freeze period is identified by all of its 3 values. Changing a value is therefore equivalent to adding a new freeze period - use `enforce: true` to delete the old one. If GitLab has several identical copies of a configured freeze period, only one is kept, even without `enforce`.
 
 ## Examples
 
-Example 1: add these 2 freeze periods, keep any other periods already set in the project.
+Example 1: add these 2 freeze periods, keep any other freeze periods already set in the project.
 
 ```yaml
 projects_and_groups:
   group_1/project_1:
     deploy_freezes:
-      periods:
-        - freeze_start: "0 23 * * 5"
-          freeze_end: "0 7 * * 1"
-          cron_timezone: Europe/Paris
-        - freeze_start: "0 0 24 12 *"
-          freeze_end: "0 0 26 12 *"
+      weekend: # this is just a label
+        freeze_start: "0 23 * * 5"
+        freeze_end: "0 7 * * 1"
+        cron_timezone: Europe/Paris
+      christmas:
+        freeze_start: "0 0 24 12 *"
+        freeze_end: "0 0 26 12 *"
 ```
 
-Example 2: all projects in `group_1` will have only the weekend freeze period, except `project_1` that will have none.
+Example 2: all projects in `group_1` will have only the weekend freeze period, except `project_1` that will also have the Christmas one.
 
 ```yaml
 projects_and_groups:
   group_1/*:
     deploy_freezes:
       enforce: true
-      periods:
-        - freeze_start: "0 23 * * 5"
-          freeze_end: "0 7 * * 1"
-          cron_timezone: Europe/Paris
+      weekend:
+        freeze_start: "0 23 * * 5"
+        freeze_end: "0 7 * * 1"
+        cron_timezone: Europe/Paris
   group_1/project_1:
     deploy_freezes:
-      periods: []
+      christmas:
+        freeze_start: "0 0 24 12 *"
+        freeze_end: "0 0 26 12 *"
 ```

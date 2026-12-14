@@ -23,12 +23,13 @@ class TestDeployFreezes:
         projects_and_groups:
           {project.path_with_namespace}:
             deploy_freezes:
-              periods:
-                - freeze_start: "{WEEKEND[0]}"
-                  freeze_end: "{WEEKEND[1]}"
-                  cron_timezone: {WEEKEND[2]}
-                - freeze_start: "{CHRISTMAS[0]}"
-                  freeze_end: "{CHRISTMAS[1]}"
+              weekend:
+                freeze_start: "{WEEKEND[0]}"
+                freeze_end: "{WEEKEND[1]}"
+                cron_timezone: {WEEKEND[2]}
+              christmas:
+                freeze_start: "{CHRISTMAS[0]}"
+                freeze_end: "{CHRISTMAS[1]}"
         """
 
         run_gitlabform(config, project)
@@ -43,12 +44,13 @@ class TestDeployFreezes:
         projects_and_groups:
           {project.path_with_namespace}:
             deploy_freezes:
-              periods:
-                - freeze_start: "{WEEKEND[0]}"
-                  freeze_end: "{WEEKEND[1]}"
-                  cron_timezone: {WEEKEND[2]}
-                - freeze_start: "{NEW_YEAR[0]}"
-                  freeze_end: "{NEW_YEAR[1]}"
+              weekend:
+                freeze_start: "{WEEKEND[0]}"
+                freeze_end: "{WEEKEND[1]}"
+                cron_timezone: {WEEKEND[2]}
+              new_year:
+                freeze_start: "{NEW_YEAR[0]}"
+                freeze_end: "{NEW_YEAR[1]}"
         """
 
         run_gitlabform(config, project)
@@ -61,37 +63,36 @@ class TestDeployFreezes:
           {project.path_with_namespace}:
             deploy_freezes:
               enforce: true
-              periods:
-                - freeze_start: "{WEEKEND[0]}"
-                  freeze_end: "{WEEKEND[1]}"
-                  cron_timezone: {WEEKEND[2]}
-                - freeze_start: "{NEW_YEAR[0]}"
-                  freeze_end: "{NEW_YEAR[1]}"
+              weekend:
+                freeze_start: "{WEEKEND[0]}"
+                freeze_end: "{WEEKEND[1]}"
+                cron_timezone: {WEEKEND[2]}
+              new_year:
+                freeze_start: "{NEW_YEAR[0]}"
+                freeze_end: "{NEW_YEAR[1]}"
         """
 
         run_gitlabform(config, project)
 
         assert freezes(project) == sorted([WEEKEND, NEW_YEAR])
 
-    def test_empty_list_without_enforce_keeps_all(self, project):
+    def test_no_freezes_without_enforce_keeps_all(self, project):
         config = f"""
         projects_and_groups:
           {project.path_with_namespace}:
-            deploy_freezes:
-              periods: []
+            deploy_freezes: {{}}
         """
 
         run_gitlabform(config, project)
 
         assert freezes(project) == sorted([WEEKEND, NEW_YEAR])
 
-    def test_enforce_with_empty_list_deletes_all(self, project):
+    def test_enforce_alone_deletes_all(self, project):
         config = f"""
         projects_and_groups:
           {project.path_with_namespace}:
             deploy_freezes:
               enforce: true
-              periods: []
         """
 
         run_gitlabform(config, project)
@@ -106,10 +107,10 @@ class TestDeployFreezes:
         projects_and_groups:
           {project.path_with_namespace}:
             deploy_freezes:
-              periods:
-                - freeze_start: "{WEEKEND[0]}"
-                  freeze_end: "{WEEKEND[1]}"
-                  cron_timezone: {WEEKEND[2]}
+              weekend:
+                freeze_start: "{WEEKEND[0]}"
+                freeze_end: "{WEEKEND[1]}"
+                cron_timezone: {WEEKEND[2]}
         """
 
         run_gitlabform(config, project)
