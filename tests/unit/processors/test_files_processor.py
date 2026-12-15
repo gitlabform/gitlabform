@@ -123,7 +123,7 @@ class TestProcessConfigurationDispatch:
         self.config = MagicMock()
         self.processor = FilesProcessor(self.gitlab, self.config, strict=False)
 
-        # AbstractProcessor builds self.gl via GitlabWrapper in __init__; replace it
+        # replace the shared PythonGitlab with a mock
         self.processor.gl = MagicMock()
         self.project = MagicMock()
         self.processor.gl.get_project_by_path_cached.return_value = self.project

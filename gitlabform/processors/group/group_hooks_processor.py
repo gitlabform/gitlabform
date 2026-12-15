@@ -5,16 +5,16 @@ from gitlab.base import RESTObject, RESTObjectList
 from gitlab.v4.objects import Group
 from gitlab.v4.objects import GroupHook
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class GroupHooksProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_hooks", gitlab)
 
     def _can_proceed(self, project_or_group: str, configuration: dict):
-        if not self.gitlab.enterprise:
+        if not self.gl.enterprise:
             hooks_in_config = configuration["group_hooks"]
             if hooks_in_config is not None and len(hooks_in_config) > 0:
                 # Only raise error if user has defined hooks in config, otherwise exit silently out of processor

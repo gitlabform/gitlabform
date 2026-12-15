@@ -68,20 +68,21 @@ gitlab:
 
 Any additional parameters specified under `gitlab:` will be passed to the [python-gitlab](https://python-gitlab.readthedocs.io/en/stable/api-usage.html#gitlab-client) library if supported.
 
-!!! note "Migration in progress"
-
-    GitLabForm hasn't yet fully migrated to python-gitlab. Some processors still use a legacy REST client.
-    See [issue #73](https://github.com/gitlabform/gitlabform/issues/73) for migration progress.
-
 See the parameters supported by python-gitlab REST API and GraphQL client in <https://github.com/python-gitlab/python-gitlab/blob/main/docs/api-usage-advanced.rst>.
 
-**Legacy REST client parameters** (for requests not yet migrated to python-gitlab):
+**Retries:** python-gitlab retries requests that get a 429 (Too Many Requests), waiting as long as GitLab asks in
+the `Retry-After` header, unless `obey_rate_limit` is set to `false`. With `retry_transient_errors` enabled, it also
+retries the transient server errors 500, 502, 503, 504 and 520-530, with an exponential backoff. For the REST API it
+then also retries connection errors and timeouts; the GraphQL API does not retry those. `max_retries` sets the maximum
+number of retries per request for both APIs; without it, python-gitlab's default of 10 is used, except for the
+connection check at startup, which uses 3 so that it fails fast.
 
-Some of the parameters are passed to the legacy REST client used by GitLabForm for requests not yet migrated to python-gitlab. (See the migration status above.)
-
-- `max_retries`: Number of times to retry failed API requests (default: `3`)
-- `backoff_factor`: Factor for exponential backoff between retries (default: `0.25`)
-- `retry_transient_errors`: Retry requests that fail due to transient errors (429, 5xx) (default: `true`)
+**Authentication:** the `token` is sent as a Bearer token in the `Authorization` header, which GitLab accepts for
+both personal and OAuth2 access tokens. If a proxy in front of GitLab strips that header, leave `token` and
+`GITLAB_TOKEN` unset and use python-gitlab's `private_token` parameter instead, which is sent in the `PRIVATE-TOKEN`
+header. This only works for the REST API: the GraphQL API is always called with a Bearer token, so the features that
+use it (`member_role` given by name, and `duo_features_enabled` in `project_settings`) won't work behind such a proxy.
+When `token` is set, it takes precedence over `private_token`, `oauth_token` and `job_token`.
 
 **Default parameters for python-gitlab clients used by GitLabForm:**
 
@@ -89,9 +90,8 @@ Some of the parameters are passed to the legacy REST client used by GitLabForm f
 |-----------|------|---------|-------------|
 | `ssl_verify` | bool | `true` | Whether to verify SSL certificate. Set to `false` for self-signed certificates (not recommended) |
 | `timeout` | int | `10` | Timeout for requests to the GitLab API, in seconds |
-| `max_retries` | int | `3` | Number of times to retry failed API requests |
-| `backoff_factor` | float | `0.25` | Factor for exponential backoff between retries |
-| `retry_transient_errors` | bool | `true` | Retry requests that fail due to transient errors (429, 5xx) |
+| `max_retries` | int | `10` (python-gitlab's default) | Maximum number of retries per request |
+| `retry_transient_errors` | bool | `true` | Also retry requests that fail with a transient server error (500, 502, 503, 504, 520-530), and for the REST API also with a connection error or a timeout |
 
 ## Projects and groups configuration
 

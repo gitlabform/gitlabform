@@ -2,13 +2,13 @@ import sys
 from logging import debug, warning, critical, error
 
 from gitlabform.constants import EXIT_PROCESSING_ERROR
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlab import GitlabDeleteError, GitlabGetError
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class TagsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab, strict: bool):
+    def __init__(self, gitlab: PythonGitlab, strict: bool):
         super().__init__("tags", gitlab)
         self.strict = strict
 

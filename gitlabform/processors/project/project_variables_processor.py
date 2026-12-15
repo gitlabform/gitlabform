@@ -4,14 +4,14 @@ from logging import warning, info
 from gitlab.exceptions import GitlabGetError
 from gitlab.v4.objects import Project
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.util.difference_logger import hide
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.variables_processor import VariablesProcessor
 
 
 class ProjectVariablesProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab, log_level: int):
+    def __init__(self, gitlab: PythonGitlab, log_level: int):
         super().__init__("variables", gitlab)
         self.log_level = log_level
         self._variables_processor = VariablesProcessor(self._needs_update)

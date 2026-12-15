@@ -1,6 +1,6 @@
 from typing import Any, Dict
 from logging import info
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlab.v4.objects import Group
 
 from gitlabform.processors.abstract_processor import AbstractProcessor
@@ -8,7 +8,7 @@ from gitlabform.processors.util.variables_processor import VariablesProcessor
 
 
 class GroupVariablesProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_variables", gitlab)
         self._variables_processor = VariablesProcessor(self._needs_update)
 

@@ -1,14 +1,14 @@
 from logging import info, error
 from time import sleep
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlab import GitlabGetError, GitlabTransferProjectError
 from gitlab.v4.objects import Project
 
 
 class ProjectProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("project", gitlab)
 
     def _process_configuration(self, project_and_group: str, configuration: dict):
