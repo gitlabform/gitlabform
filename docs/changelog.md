@@ -6,6 +6,22 @@ For details on how to migrate between major versions, please refer to the [upgra
 
 ---
 
+## 6.4.0
+
+### Features
+
+* add support for group merge request approval settings [#1421](https://github.com/gitlabform/gitlabform/pull/1421). ([szEvEz](https://github.com/szEvEz))
+
+### Bug Fixes
+
+* allow running with only application settings configured [#1513](https://github.com/gitlabform/gitlabform/pull/1513). ([rickbrouwer](https://github.com/rickbrouwer))
+
+### Dependencies
+
+* Update various dependencies to newer versions.
+
+Thanks to all the contributors of this release!
+
 ## 6.3.5
 
 ### Refactors
