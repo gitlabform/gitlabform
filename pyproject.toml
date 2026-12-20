@@ -77,9 +77,9 @@ lint = [
 # Documentation generation stack.
 docs = [
     "markdown==3.11.3",
-    "zensical==0.1.1",
+    "zensical==0.1.3",
     "pygments==2.21.0",
-    "pymdown-extensions==13.1",
+    "pymdown-extensions==13.1.1",
 ]
 # Tools required for building and verifying releases.
 release = [
