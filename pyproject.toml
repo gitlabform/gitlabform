@@ -71,7 +71,7 @@ lint = [
     "codespell==2.4.3",
     "mypy==2.4.1",
     "mypy-extensions==1.2.0",
-    "ruff==0.17.5",
+    "ruff==0.17.6",
     "types-requests==2.33.0.20261030",
 ]
 # Documentation generation stack.
