@@ -83,6 +83,7 @@ class GitlabWrapper:
         if not gitlab_config["ssl_verify"]:
             urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+        # TODO: remove this warning in 7.0 and mention it in the upgrade doc instead
         if "backoff_factor" in gitlab_config:
             warning(
                 "The 'backoff_factor' setting in the 'gitlab' section of the config is no longer used:"
