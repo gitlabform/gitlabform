@@ -85,6 +85,7 @@ connection check at startup, which uses 3 so that it fails fast.
 | `timeout` | int | `10` | Timeout for requests to the GitLab API, in seconds |
 | `max_retries` | int | `10` (python-gitlab's default) | Maximum number of retries per request |
 | `retry_transient_errors` | bool | `true` | Also retry requests that fail with a transient server error (500, 502, 503, 504, 520-530), and for the REST API also with a connection error or a timeout |
+| `user_agent` | string | `GitLabForm/<version> (python-gitlab/<version>)` | User-Agent header sent with all requests, so GitLab admins can recognize the requests made by GitLabForm |
 
 ## Projects and groups configuration
 
