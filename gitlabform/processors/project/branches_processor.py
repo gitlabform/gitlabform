@@ -13,6 +13,7 @@ from gitlabform.constants import EXIT_INVALID_INPUT, EXIT_PROCESSING_ERROR
 from gitlabform.gitlab import GitLab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.branch_protection import BranchProtection
+from gitlabform.processors.util.principal_lookup import resolve_group_id, resolve_user_id
 
 
 class BranchesProcessor(AbstractProcessor):
@@ -276,15 +277,9 @@ class BranchesProcessor(AbstractProcessor):
                     if isinstance(item, dict):
                         if "user" in item:
                             username = item.pop("user")
-                            user_id = self.gl.get_user_id_cached(username)
-                            if user_id is None:
-                                raise GitlabGetError(
-                                    f"transform_branch_config - No users found when searching for username {username}",
-                                    404,
-                                )
-                            item["user_id"] = user_id
+                            item["user_id"] = resolve_user_id(self.gl, username)
                         elif "group" in item:
-                            item["group_id"] = self.gl.get_group_id(item.pop("group"))
+                            item["group_id"] = resolve_group_id(self.gl, item.pop("group"))
 
         return branch_config
 

@@ -6,9 +6,10 @@ from logging import debug, info, critical, error
 from gitlabform.constants import EXIT_INVALID_INPUT
 from gitlabform.gitlab import GitLab, AccessLevel
 from gitlabform.processors.abstract_processor import AbstractProcessor
+from gitlabform.processors.util.principal_lookup import resolve_user_id
 from gitlabform.util import format_expires_at
 from gitlab.v4.objects import Group, GroupMember, User
-from gitlab import GitlabDeleteError, GitlabError, GitlabGetError
+from gitlab import GitlabDeleteError, GitlabError
 
 
 class GroupMembersProcessor(AbstractProcessor):
@@ -121,7 +122,9 @@ class GroupMembersProcessor(AbstractProcessor):
                     "Removing group '%s' who is not configured to be a member.",
                     group_path,
                 )
-                share_with_group_id = self.gl.get_group_id(group_path)
+                # the id comes from the shared_with_groups data, so no group lookup is
+                # needed, which also works when the token cannot see the group itself
+                share_with_group_id = groups_before_by_group_path[group_path]["group_id"]
                 self._unshare(group_being_processed, share_with_group_id)
         else:
             info("Not enforcing group members.")
@@ -188,11 +191,7 @@ class GroupMembersProcessor(AbstractProcessor):
 
                     common_username = user.lower()
 
-                    user_id = self.gl.get_user_id_cached(user)
-                    if user_id is None:
-                        message = f"Could not find User '{user}' on the Instance"
-                        error(message)
-                        raise GitlabGetError(message, 404)
+                    user_id = resolve_user_id(self.gl, user)
 
                     if common_username in users_before:
                         group_member: GroupMember = group.members.get(user_id)

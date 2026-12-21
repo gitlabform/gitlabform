@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock
 
+import pytest
 from gitlab import GitlabGetError
 
 from gitlabform.gitlab import AccessLevel
@@ -76,6 +77,17 @@ class TestBranchesProcessor:
         result = self.processor.convert_user_and_group_names_to_ids(config_with_group)
         assert result["allowed_to_merge"][0]["group_id"] == 456
         assert "group" not in result["allowed_to_merge"][0]
+
+    def test_convert_user_and_group_names_to_ids_raises_when_user_missing(self):
+        self.processor.gl = MagicMock()
+        self.processor.gl.get_user_id_cached.return_value = None
+
+        with pytest.raises(GitlabGetError) as exc_info:
+            self.processor.convert_user_and_group_names_to_ids(
+                {"allowed_to_push": [{"user": "ghost"}], "protected": True}
+            )
+
+        assert exc_info.value.response_code == 404
 
     def test_naive_access_level_diff_analyzer(self):
         # Test with equal configurations

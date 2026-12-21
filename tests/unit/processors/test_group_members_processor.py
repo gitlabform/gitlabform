@@ -2,7 +2,7 @@ from datetime import date
 from unittest.mock import MagicMock
 
 import pytest
-from gitlab import GitlabDeleteError
+from gitlab import GitlabDeleteError, GitlabGetError
 
 from gitlabform.processors.group.group_members_processor import GroupMembersProcessor
 
@@ -68,3 +68,27 @@ class TestGroupMembersProcessor:
                 "member_role_id": None,
             }
         )
+
+    def test__process_groups_enforce_removes_group_without_api_lookup(self):
+        group = MagicMock()
+        group.shared_with_groups = [{"group_id": 9, "group_full_path": "stray/group"}]
+        self.processor.gl.get_group_id.side_effect = AssertionError("should not be called")
+
+        self.processor._process_groups(group, {}, enforce_group_members=True)
+
+        group.unshare.assert_called_once_with(9)
+
+    def test__process_users_raises_when_user_not_found(self):
+        group = MagicMock()
+        group.members.list.return_value = []
+        self.processor.gl.get_user_id_cached.return_value = None
+
+        with pytest.raises(GitlabGetError) as exc_info:
+            self.processor._process_users(
+                {"missing": {"access_level": 30}},
+                enforce_group_members=False,
+                keep_bots=False,
+                group=group,
+            )
+
+        assert exc_info.value.response_code == 404

@@ -1,10 +1,11 @@
 import sys
-from logging import debug, warning, critical, error
+from logging import debug, warning, critical
 
 from gitlabform.constants import EXIT_PROCESSING_ERROR
 from gitlabform.gitlab import GitLab
 from gitlab import GitlabDeleteError, GitlabGetError
 from gitlabform.processors.abstract_processor import AbstractProcessor
+from gitlabform.processors.util.principal_lookup import resolve_group_id, resolve_user_id
 
 
 class TagsProcessor(AbstractProcessor):
@@ -33,31 +34,23 @@ class TagsProcessor(AbstractProcessor):
                             elif "user_id" in config:
                                 user_ids.add(config["user_id"])
                             elif "user" in config:
-                                user_id = self.gl.get_user_id_cached(config["user"])
-                                if user_id is None:
-                                    error(
-                                        f"Could not find User '{config["user"]}' on the Instance, cannot Protect "
-                                        f"Tag with them"
+                                user_ids.add(
+                                    resolve_user_id(
+                                        self.gl,
+                                        config["user"],
+                                        context="cannot Protect Tag with them",
                                     )
-                                    raise GitlabGetError(
-                                        f"_process_configuration - No users found when searching for username {config["user"]}",
-                                        404,
-                                    )
-
-                                user_ids.add(user_id)
+                                )
                             elif "group_id" in config:
                                 group_ids.add(config["group_id"])
                             elif "group" in config:
-                                try:
-                                    gitlab_group = self.gl.get_group_by_path_cached(config["group"])
-                                except GitlabGetError as e:
-                                    error(
-                                        f"Could not find Group '{config["group"]}' on the Instance, cannot Protect "
-                                        f"Tag with them"
+                                group_ids.add(
+                                    resolve_group_id(
+                                        self.gl,
+                                        config["group"],
+                                        context="cannot Protect Tag with them",
                                     )
-                                    raise e
-
-                                group_ids.add(gitlab_group.get_id())
+                                )
 
                         for val in access_levels:
                             allowed_to_create.append({"access_level": val})
@@ -105,4 +98,4 @@ class TagsProcessor(AbstractProcessor):
                     )
                     sys.exit(EXIT_PROCESSING_ERROR)
                 else:
-                    warning(message)
+                    warning(e)

@@ -66,7 +66,7 @@ class PythonGitlab(Gitlab):
 
         return user.id
 
-    def get_group_id(self, groupname) -> int:
+    def get_group_id(self, groupname: str | int) -> int:
         group = self.get_group_by_path_cached(groupname)
         return group.id
 
@@ -82,13 +82,17 @@ class PythonGitlab(Gitlab):
 
         raise GitlabGetError("No project found when getting '%s'" % name, 404)
 
+    def get_group_by_path_cached(self, groupname: str | int) -> Group:
+        normalized = groupname.lower() if isinstance(groupname, str) else groupname
+        return self._get_group_by_path_cached_normalized(normalized)
+
     @functools.lru_cache()
-    def get_group_by_path_cached(self, groupname: str) -> Group:
-        group: Group = self.groups.get(groupname, with_projects=False)
+    def _get_group_by_path_cached_normalized(self, groupname_or_id: str | int) -> Group:
+        group: Group = self.groups.get(groupname_or_id, with_projects=False)
         if group:
             return group
 
-        raise GitlabGetError("No group found when getting '%s'" % groupname, 404)
+        raise GitlabGetError("No group found when getting '%s'" % groupname_or_id, 404)
 
     def get_group_descendants(self, group_id_or_path) -> List[Dict]:
         group = self.groups.get(group_id_or_path, lazy=True)
@@ -154,13 +158,16 @@ class PythonGitlab(Gitlab):
         return isinstance(current_user, dict) and bool(current_user.get("is_admin", False))
 
     #  Uses "LIST" to get a user by username, to get the full User object, call get using the user's id
-    @functools.lru_cache()
     def get_user_by_username_cached(self, username: str) -> User | None:
+        return self._get_user_by_username_cached_normalized(username.lower())
+
+    @functools.lru_cache()
+    def _get_user_by_username_cached_normalized(self, username_lower: str) -> User | None:
         # Gitlab API will only ever return 0 or 1 entry when GETting using `username` attribute
         # https://docs.gitlab.com/ee/api/users.html#for-non-administrator-users
         # so will always be list[RESTObject] and never RESTObjectList from python-gitlab's api
         # username list is case-insensitive on the gitlab api
-        users: list[RESTObject] = self.users.list(username=username)  # type: ignore
+        users: list[RESTObject] = self.users.list(username=username_lower)  # type: ignore
 
         if len(users) == 0:
             return None
