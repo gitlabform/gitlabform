@@ -7,7 +7,6 @@ from importlib.metadata import version as package_version
 from logging import critical, warning
 from typing import List
 
-# noinspection PyPackageRequirements
 import urllib3
 from gitlab import Gitlab as GitlabClient, GraphQL
 
