@@ -2,6 +2,7 @@ from typing import List
 
 from gitlabform.gitlab import GitLab
 from gitlabform.processors import AbstractProcessor
+from gitlabform.processors.util.principal_lookup import resolve_group_id
 from logging import warning, info, debug
 
 from gitlab.v4.objects import Project, ProjectJobTokenScope
@@ -207,10 +208,4 @@ class JobTokenScopeProcessor(AbstractProcessor):
         return target_project_ids
 
     def _get_target_group_ids_from_config(self, groups_allowlist: List):
-        target_group_ids = []
-
-        for target_group_or_id in groups_allowlist:
-            target_group = self.gl.get_group_by_path_cached(target_group_or_id)
-            target_group_ids.append(target_group.id)
-
-        return target_group_ids
+        return [resolve_group_id(self.gl, target_group_or_id) for target_group_or_id in groups_allowlist]

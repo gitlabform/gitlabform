@@ -96,6 +96,35 @@ class TestPythonGitlab:
         assert python_gitlab.get_group_by_path_cached("parent/group") is group
         python_gitlab.groups.get.assert_called_once_with("parent/group", with_projects=False)
 
+    def test_get_group_by_path_cached_is_case_insensitive(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        group = MagicMock()
+        python_gitlab.groups.get = MagicMock(return_value=group)
+
+        assert python_gitlab.get_group_by_path_cached("Parent/Group") is group
+        assert python_gitlab.get_group_by_path_cached("parent/group") is group
+        python_gitlab.groups.get.assert_called_once_with("parent/group", with_projects=False)
+
+    def test_get_group_by_path_cached_supports_int_id(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        group = MagicMock()
+        python_gitlab.groups.get = MagicMock(return_value=group)
+
+        assert python_gitlab.get_group_by_path_cached(42) is group
+        python_gitlab.groups.get.assert_called_once_with(42, with_projects=False)
+
+    def test_get_user_by_username_cached_is_case_insensitive(self):
+        python_gitlab = PythonGitlab(MagicMock())
+        listed_user = MagicMock(id=7)
+        full_user = MagicMock(id=7, username="alice")
+        python_gitlab.users.list = MagicMock(return_value=[listed_user])
+        python_gitlab.users.get = MagicMock(return_value=full_user)
+
+        assert python_gitlab.get_user_by_username_cached("Alice") is full_user
+        assert python_gitlab.get_user_by_username_cached("alice") is full_user
+        python_gitlab.users.list.assert_called_once_with(username="alice")
+        python_gitlab.users.get.assert_called_once_with(7)
+
     def test_get_member_role_id_cached_gets_role_id_from_roles_in_group_on_saas(self):
         group_name = "Test"
         role_name = "custom_role"
