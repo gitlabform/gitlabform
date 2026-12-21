@@ -85,6 +85,19 @@ class TestGitlabWrapperClientKwargs:
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
+    def test_config_keys_named_like_internal_params_are_not_passed(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with(
+            {"url": "https://gitlab.example.com", "token": "test-token", "graphql": "x", "kwargs": "y"}
+        )
+
+        _ = GitlabWrapper(configuration)
+
+        call_kwargs = mock_python_gitlab.call_args.kwargs
+        assert call_kwargs["graphql"] is mock_graphql.return_value
+        assert "kwargs" not in call_kwargs
+
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
     def test_graphql_params_passed_correctly(self, mock_python_gitlab, mock_graphql):
         """Test that GraphQL-specific parameters are passed to GraphQL client"""
         configuration = configuration_with(
@@ -241,7 +254,7 @@ class TestGitlabWrapperRetryConfiguration:
 
         _ = GitlabWrapper(configuration)
 
-        assert mock_python_gitlab.call_args.kwargs["max_retries"] is None
+        assert "max_retries" not in mock_python_gitlab.call_args.kwargs
         assert "max_retries" not in mock_graphql.call_args.kwargs
         assert "session" not in mock_python_gitlab.call_args.kwargs
 

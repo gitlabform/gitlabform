@@ -8,7 +8,7 @@ from logging import critical, warning
 from typing import List
 
 import urllib3
-from gitlab import Gitlab as GitlabClient, GraphQL
+from gitlab import GraphQL
 
 from gitlabform.configuration import Configuration
 from gitlabform.constants import EXIT_INVALID_INPUT
@@ -43,10 +43,12 @@ class AccessLevel(enum.IntEnum):
 
 
 class GitlabWrapper:
-    # Parameters accepted by python-gitlab's Gitlab.__init__
-    # Other config keys (like max_retries and obey_rate_limit) are handled separately
-    # or passed to specific components like GraphQL
-    GITLAB_CLIENT_PARAMS = set(inspect.signature(GitlabClient.__init__).parameters.keys()) - {"self"}
+    # Parameters accepted by PythonGitlab, which are python-gitlab's plus the ones it applies per request
+    GITLAB_CLIENT_PARAMS = set(inspect.signature(PythonGitlab.__init__).parameters.keys()) - {
+        "self",
+        "graphql",
+        "kwargs",
+    }
 
     # Parameters accepted by python-gitlab's GraphQL.__init__
     GRAPHQL_PARAMS = set(inspect.signature(GraphQL.__init__).parameters.keys()) - {"self"}
@@ -109,8 +111,6 @@ class GitlabWrapper:
             self._gitlab: PythonGitlab = PythonGitlab(
                 api_version="4",
                 graphql=graphql,
-                max_retries=gitlab_config.get("max_retries"),
-                obey_rate_limit=gitlab_config.get("obey_rate_limit"),
                 **extra_gitlab_kwargs,
             )
         except ValueError as e:
