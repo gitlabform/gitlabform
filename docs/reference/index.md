@@ -77,13 +77,6 @@ then also retries connection errors and timeouts; the GraphQL API does not retry
 number of retries per request for both APIs; without it, python-gitlab's default of 10 is used, except for the
 connection check at startup, which uses 3 so that it fails fast.
 
-**Authentication:** the `token` is sent as a Bearer token in the `Authorization` header, which GitLab accepts for
-both personal and OAuth2 access tokens. If a proxy in front of GitLab strips that header, leave `token` and
-`GITLAB_TOKEN` unset and use python-gitlab's `private_token` parameter instead, which is sent in the `PRIVATE-TOKEN`
-header. This only works for the REST API: the GraphQL API is always called with a Bearer token, so the features that
-use it (`member_role` given by name, and `duo_features_enabled` in `project_settings`) won't work behind such a proxy.
-When `token` is set, it takes precedence over `private_token`, `oauth_token` and `job_token`.
-
 **Default parameters for python-gitlab clients used by GitLabForm:**
 
 | Parameter | Type | Default | Description |

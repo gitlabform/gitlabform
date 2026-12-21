@@ -75,7 +75,7 @@ class TestGitlabWrapperClientKwargs:
 
         # Valid params should be present
         assert call_kwargs["url"] == "https://gitlab.example.com"
-        assert call_kwargs["oauth_token"] == "test-token"
+        assert call_kwargs["private_token"] == "test-token"
         assert call_kwargs["ssl_verify"] is True
         assert call_kwargs["timeout"] == 10
 
@@ -143,9 +143,8 @@ class TestGitlabWrapperClientKwargs:
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
-    def test_token_is_passed_as_oauth_token(self, mock_python_gitlab, mock_graphql):
-        """Test that 'token' is passed as 'oauth_token', so it is sent as a Bearer token,
-        which GitLab accepts for both personal and OAuth2 access tokens"""
+    def test_token_is_passed_as_private_token(self, mock_python_gitlab, mock_graphql):
+        """Test that 'token' is passed as 'private_token'"""
         configuration = configuration_with(
             {
                 "url": "https://gitlab.example.com",
@@ -158,12 +157,12 @@ class TestGitlabWrapperClientKwargs:
         call_kwargs = mock_python_gitlab.call_args.kwargs
 
         assert "token" not in call_kwargs
-        assert "private_token" not in call_kwargs
-        assert call_kwargs["oauth_token"] == "my-secret-token"
+        assert "oauth_token" not in call_kwargs
+        assert call_kwargs["private_token"] == "my-secret-token"
 
     @patch("gitlabform.gitlab.GraphQL")
-    def test_requests_send_the_token_as_bearer(self, mock_graphql):
-        """Test that the real python-gitlab client sends the token in the Authorization header"""
+    def test_requests_send_the_token_in_the_private_token_header(self, mock_graphql):
+        """Test that the real python-gitlab client sends the token in the PRIVATE-TOKEN header"""
         configuration = configuration_with(
             {
                 "url": "https://gitlab.example.com",
@@ -175,8 +174,7 @@ class TestGitlabWrapperClientKwargs:
         request = requests.Request("GET", "https://gitlab.example.com/api/v4/version").prepare()
         request = gl._auth(request)
 
-        assert request.headers["Authorization"] == "Bearer my-secret-token"
-        assert "PRIVATE-TOKEN" not in request.headers
+        assert request.headers["PRIVATE-TOKEN"] == "my-secret-token"
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
@@ -371,55 +369,40 @@ class TestGitlabWrapperHeaders:
         assert mock_graphql.call_args.kwargs["user_agent"] == "my-agent"
 
 
-class TestGitlabWrapperAuthParams:
-    @patch.dict(os.environ, {"GITLAB_TOKEN": "env-token"})
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_token_wins_over_an_explicit_private_token(self, mock_python_gitlab, mock_graphql, caplog):
-        # python-gitlab rejects more than one kind of token, so the explicit one is dropped
-        configuration = configuration_with({"url": "https://gitlab.example.com", "private_token": "other"})
-
-        with caplog.at_level("WARNING"):
-            _ = GitlabWrapper(configuration)
-
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-        assert call_kwargs["oauth_token"] == "env-token"
-        assert "private_token" not in call_kwargs
-        assert mock_graphql.call_args.kwargs["token"] == "env-token"
-        # without this the user wouldn't know why their private_token isn't used
-        assert "Ignoring private_token" in caplog.text
-
-    @patch.dict(os.environ, {"GITLAB_TOKEN": "env-token"})
-    @patch("gitlabform.gitlab.GraphQL")
-    @patch("gitlabform.gitlab.PythonGitlab")
-    def test_no_warning_when_only_token_is_set(self, mock_python_gitlab, mock_graphql, caplog):
+class TestGitlabWrapperTokenRequired:
+    @patch.dict(os.environ, {"GITLAB_TOKEN": ""})
+    def test_missing_token_fails_fast(self):
         configuration = configuration_with({"url": "https://gitlab.example.com"})
 
-        with caplog.at_level("WARNING"):
-            _ = GitlabWrapper(configuration)
-
-        assert "Ignoring" not in caplog.text
+        with pytest.raises(SystemExit):
+            GitlabWrapper(configuration)
 
     @patch.dict(os.environ, {"GITLAB_TOKEN": ""})
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
-    def test_explicit_private_token_is_used_without_a_token(self, mock_python_gitlab, mock_graphql):
+    def test_private_token_alone_is_not_enough(self, mock_python_gitlab, mock_graphql):
         configuration = configuration_with({"url": "https://gitlab.example.com", "private_token": "pat"})
+
+        with pytest.raises(SystemExit):
+            GitlabWrapper(configuration)
+
+        mock_python_gitlab.assert_not_called()
+
+    @patch.dict(os.environ, {"GITLAB_TOKEN": "env-token"})
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
+    def test_token_from_the_env_var_is_used_for_both_clients(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with({"url": "https://gitlab.example.com"})
 
         _ = GitlabWrapper(configuration)
 
-        call_kwargs = mock_python_gitlab.call_args.kwargs
-        assert call_kwargs["private_token"] == "pat"
-        assert "oauth_token" not in call_kwargs
-        # the GraphQL client has no other way to authenticate
-        assert mock_graphql.call_args.kwargs["token"] == "pat"
+        assert mock_python_gitlab.call_args.kwargs["private_token"] == "env-token"
+        assert mock_graphql.call_args.kwargs["token"] == "env-token"
 
-    @patch.dict(os.environ, {"GITLAB_TOKEN": ""})
     @patch("gitlabform.gitlab.GraphQL")
-    def test_more_than_one_kind_of_token_is_an_invalid_config(self, mock_graphql):
-        configuration = configuration_with(
-            {"url": "https://gitlab.example.com", "private_token": "a", "job_token": "b"}
-        )
+    def test_another_kind_of_token_next_to_token_is_an_invalid_config(self, mock_graphql):
+        # python-gitlab accepts only one kind of token
+        configuration = configuration_with({"url": "https://gitlab.example.com", "token": "a", "job_token": "b"})
 
         with pytest.raises(SystemExit):
             GitlabWrapper(configuration)
