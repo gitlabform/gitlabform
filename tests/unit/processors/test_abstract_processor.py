@@ -62,16 +62,36 @@ class TestProcess:
 
 
 class TestPrintDiff:
-    def test_logs_not_supported_at_debug_when_current_state_returns_none(self, caplog) -> None:
-        # Base class implementation of _get_current_state returns None (opt out)
+    def test_logs_not_supported_at_info_when_current_state_returns_none(self, caplog) -> None:
+        # Base class implementation of _get_current_state returns None (opt out).
+        # This must be visible without --debug so a dry-run clearly indicates
+        # the section was not validated against GitLab (e.g. a Jira
+        # integration without a password, which only fails when applied).
         processor = _make_processor("some_section")
 
-        with caplog.at_level("DEBUG"):
+        with caplog.at_level("INFO"):
             processor._print_diff("group/project", {"foo": 1}, diff_only_changed=False)
 
         matching = [r for r in caplog.records if "Diffing for section 'some_section'" in r.message]
         assert len(matching) == 1
-        assert matching[0].levelname == "DEBUG"
+        assert matching[0].levelname == "INFO"
+
+    def test_integrations_dry_run_logs_not_supported_at_info(self, caplog) -> None:
+        from gitlabform.processors.project.integrations_processor import IntegrationsProcessor
+
+        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
+            processor = IntegrationsProcessor(MagicMock(GitLab))
+
+        with caplog.at_level("INFO"):
+            processor._print_diff(
+                "group/project",
+                {"jira": {"url": "https://jira.example.com/", "jira_auth_type": 0, "username": "gitlab"}},
+                diff_only_changed=False,
+            )
+
+        matching = [r for r in caplog.records if "Diffing for section 'integrations'" in r.message]
+        assert len(matching) == 1
+        assert matching[0].levelname == "INFO"
 
     def test_desired_state_defaults_to_entity_config_unchanged(self) -> None:
         class CurrentOnlyProcessor(_TestableProcessor):

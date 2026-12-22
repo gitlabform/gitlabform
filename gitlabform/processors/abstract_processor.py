@@ -146,7 +146,7 @@ class AbstractProcessor(ABC):
     def _print_diff(self, project_or_project_and_group: str, entity_config, diff_only_changed: bool):
         current = self._get_current_state(project_or_project_and_group)
         if current is None:
-            debug(f"Diffing for section '{self.configuration_name}' is not supported yet")
+            info(f"Diffing for section '{self.configuration_name}' is not supported yet")
             return
 
         desired = self._get_desired_state(entity_config)
