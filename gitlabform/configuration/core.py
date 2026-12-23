@@ -256,11 +256,7 @@ class ConfigurationCore(ABC):
                 return True
 
             # Support for traditional group/* skip pattern
-            if (
-                list_element.endswith("/*")
-                and item.startswith(list_element[:-2])
-                and len(item) >= len(list_element[:-2])
-            ):
+            if list_element.endswith("/*") and item == list_element[:-2]:
                 return True
 
             # Support for partial wildcard patterns like group/foo-*
