@@ -7,14 +7,14 @@ from gitlab.v4.objects.branches import GroupProtectedBranch
 from gitlab.v4.objects.groups import Group
 
 from gitlabform.constants import EXIT_INVALID_INPUT, EXIT_PROCESSING_ERROR
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.branch_protection import BranchProtection
 
 
 class GroupProtectedBranchesProcessor(AbstractProcessor):
 
-    def __init__(self, gitlab: GitLab, strict: bool):
+    def __init__(self, gitlab: PythonGitlab, strict: bool):
         super().__init__("group_protected_branches", gitlab)
         self.strict = strict
 

@@ -3,12 +3,12 @@ from typing import Dict, List
 
 from gitlab.v4.objects import Project, ProjectProtectedEnvironment
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class ProtectedEnvironmentsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("protected_environments", gitlab)
         # deploy_access_levels is a list of dicts; compare positionally, ignoring keys
         # that GitLab adds (id, description) but the config doesn't set.

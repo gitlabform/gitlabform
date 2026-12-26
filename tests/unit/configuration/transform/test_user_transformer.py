@@ -4,7 +4,7 @@ from gitlabform.configuration import Configuration
 from gitlabform.configuration.transform import (
     UserTransformer,
 )
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 
 
 def test__transform_for_protected_environments() -> None:
@@ -24,13 +24,13 @@ def test__transform_for_protected_environments() -> None:
     """
     configuration = Configuration(config_string=config_yaml)
 
-    gitlab_mock = MagicMock(GitLab)
-    gitlab_mock._get_user_id = MagicMock(side_effect=[78, 89])
+    gitlab_mock = MagicMock(PythonGitlab)
+    gitlab_mock.get_user_id = MagicMock(side_effect=[78, 89])
 
     transformer = UserTransformer(gitlab_mock)
     transformer.transform(configuration)
 
-    assert gitlab_mock._get_user_id.call_count == 2
+    assert gitlab_mock.get_user_id.call_count == 2
 
     expected_transformed_config_yaml = """
     projects_and_groups:
@@ -65,13 +65,13 @@ def test__transform_for_merge_request_approvals() -> None:
     """
     configuration = Configuration(config_string=config_yaml)
 
-    gitlab_mock = MagicMock(GitLab)
-    gitlab_mock._get_user_id = MagicMock(side_effect=[123])
+    gitlab_mock = MagicMock(PythonGitlab)
+    gitlab_mock.get_user_id = MagicMock(side_effect=[123])
 
     transformer = UserTransformer(gitlab_mock)
     transformer.transform(configuration, last=True)
 
-    assert gitlab_mock._get_user_id.call_count == 1
+    assert gitlab_mock.get_user_id.call_count == 1
 
     expected_transformed_config_yaml = """
     projects_and_groups:

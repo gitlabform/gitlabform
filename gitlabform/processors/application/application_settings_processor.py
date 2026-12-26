@@ -2,14 +2,14 @@ from logging import info, debug
 
 from gitlab.v4.objects import ApplicationSettings
 
-from gitlabform import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors import AbstractProcessor
 
 
 # https://docs.gitlab.com/ee/api/settings.html
 class ApplicationSettingsProcessor(AbstractProcessor):
 
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("settings", gitlab)
 
     def _process_configuration(self, project_or_group_name: str, application_configuration: dict):

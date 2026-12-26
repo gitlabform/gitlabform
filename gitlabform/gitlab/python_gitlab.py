@@ -1,12 +1,27 @@
 import functools
+import re
 from typing import Union, Any, Optional, Dict, List
 
 import gitlab.const
-from gitlab import Gitlab, GitlabGetError, GitlabListError, GraphQL
+import requests
+from gitlab import Gitlab, GitlabGetError, GitlabListError, GitlabParsingError, GraphQL
 from gitlab.base import RESTObject
 from gitlab.v4.objects import Group, Project, User
+from packaging import version
 
-from logging import info
+from logging import info, warning
+
+
+class PrivateTokenAndBearerAuth(requests.auth.AuthBase):
+    # GitLab accepts personal access tokens in both headers, but OAuth2 access tokens only as a Bearer
+    # token. PRIVATE-TOKEN keeps personal access tokens working behind a proxy that strips Authorization.
+    def __init__(self, token: str) -> None:
+        self.token = token
+
+    def __call__(self, r: requests.PreparedRequest) -> requests.PreparedRequest:
+        r.headers["PRIVATE-TOKEN"] = self.token
+        r.headers["Authorization"] = f"Bearer {self.token}"
+        return r
 
 
 # Extends the python-gitlab class to add convenience wrappers for common functionality used within gitlabform
@@ -29,6 +44,8 @@ class PythonGitlab(Gitlab):
         user_agent: str = gitlab.const.USER_AGENT,
         retry_transient_errors: bool = False,
         keep_base_url: bool = False,
+        max_retries: Optional[int] = None,
+        obey_rate_limit: Optional[bool] = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(
@@ -52,6 +69,86 @@ class PythonGitlab(Gitlab):
         # Python Gitlab GraphQL interface
         # https://python-gitlab.readthedocs.io/en/stable/api-usage-graphql.html
         self.graphql = graphql
+        # python-gitlab only takes these per request, so they are applied here to all of them
+        self._request_defaults = {
+            name: value
+            for name, value in {"max_retries": max_retries, "obey_rate_limit": obey_rate_limit}.items()
+            if value is not None
+        }
+
+    def _set_auth_info(self) -> None:
+        super()._set_auth_info()
+        # python-gitlab sends a private_token only in the PRIVATE-TOKEN header
+        if self.private_token:
+            self._auth = PrivateTokenAndBearerAuth(self.private_token)
+
+    def http_request(self, *args: Any, **kwargs: Any) -> requests.Response:
+        for name, value in self._request_defaults.items():
+            kwargs.setdefault(name, value)
+        return super().http_request(*args, **kwargs)
+
+    def log_connection_details(self) -> None:
+        version_info = self._get_version_info()
+        info(
+            f"Connected to GitLab version: {version_info.get('version', 'unknown')} ({version_info.get('revision', 'unknown')}), Enterprise Edition: {version_info.get('enterprise', False)}"
+        )
+
+        if self.is_version_less_than("16"):
+            warning(
+                f"Support for GitLab version {version_info.get('version', 'unknown')} is Deprecated. See Requirements: https://gitlabform.github.io/gitlabform/requirements/"
+            )
+
+        current_user = self._get_current_user()
+        info(f"Connected as: {current_user.get('username', 'unknown')}, admin: {'yes' if self._is_admin() else 'no'}")
+        if not self._is_admin():
+            warning("Connected as non-admin. You may encounter permission issues.")
+
+    @functools.lru_cache()
+    def _get_version_info(self) -> Dict:
+        # the /version endpoint also contains the enterprise flag, unlike python-gitlab's version()
+        return self._get_json_object("/version")
+
+    @property
+    def enterprise(self) -> bool:
+        return bool(self._get_version_info().get("enterprise", False))
+
+    def is_version_at_least(self, min_version: Union[str, version.Version]) -> bool:
+        """
+        Check if GitLab server version is at least the specified version
+
+        Args:
+             min_version: Version string like "15.4.0" or "16.0", or a Version object
+
+        Returns:
+            bool: True if server version is >= min_version, False otherwise
+        """
+        server_version = self._get_version_info().get("version", "")
+        # Get the pure semantic version from the server version, for example Gitlab will return 18.2.1-ee
+        match = re.search(r"^\d*\.\d*\.\d*", server_version)
+        current_version = match.group() if match else "0.0.0"
+
+        if isinstance(min_version, str):
+            min_version = version.parse(min_version)
+
+        return version.parse(current_version) >= min_version
+
+    def is_version_less_than(self, max_version: Union[str, version.Version]) -> bool:
+        """
+        Check if GitLab server version is less than the specified version
+        Args:
+             max_version: Version string like "15.4.0" or "16.0", or a Version object
+
+        Returns:
+            bool: True if server version is < max_version, False otherwise
+        """
+
+        return not self.is_version_at_least(max_version)
+
+    def get_user_id(self, username: str) -> int:
+        user_id = self.get_user_id_cached(username)
+        if user_id is None:
+            raise GitlabGetError("No users found when searching for username '%s'" % username, 404)
+        return user_id
 
     def get_user_id_cached(self, username) -> int | None:
         """
@@ -67,12 +164,25 @@ class PythonGitlab(Gitlab):
         return user.id
 
     def get_group_id(self, groupname) -> int:
-        group = self.get_group_by_path_cached(groupname)
+        try:
+            group = self.get_group_by_path_cached(groupname)
+        except GitlabGetError as e:
+            if e.response_code != 404:
+                raise
+            # GitLab's own message doesn't say which group was not found
+            raise GitlabGetError("No group found when getting '%s'" % groupname, 404) from e
         return group.id
 
     def get_project_id(self, name) -> int:
         project = self.get_project_by_path_cached(name)
         return project.id
+
+    def clear_entity_caches(self) -> None:
+        # The cached group and project objects are compared against and changed in place by the
+        # processors, so each entity has to start with fresh ones; otherwise objects fetched when
+        # building the lists at the start of a long run would be used hours later.
+        PythonGitlab.get_project_by_path_cached.cache_clear()
+        PythonGitlab.get_group_by_path_cached.cache_clear()
 
     @functools.lru_cache()
     def get_project_by_path_cached(self, name: str, lazy: bool = False) -> Project:
@@ -149,9 +259,21 @@ class PythonGitlab(Gitlab):
         )
 
     @functools.lru_cache()
+    def _get_current_user(self) -> Dict:
+        return self._get_json_object("/user")
+
+    def _get_json_object(self, path: str) -> Dict:
+        # python-gitlab returns the raw response when it isn't JSON, f.e. when the URL points
+        # at an SSO login page instead of the GitLab API, which must not pass as a connection
+        # The connection check at startup should fail fast when GitLab can't be reached,
+        # instead of waiting for python-gitlab's default of 10 retries (over 100 seconds)
+        result = self.http_get(path, max_retries=self._request_defaults.get("max_retries", 3))
+        if not isinstance(result, dict):
+            raise GitlabParsingError(f"The response from '{self.api_url}{path}' is not a GitLab API response")
+        return result
+
     def _is_admin(self) -> bool:
-        current_user = self.http_get("/user")
-        return isinstance(current_user, dict) and bool(current_user.get("is_admin", False))
+        return bool(self._get_current_user().get("is_admin", False))
 
     #  Uses "LIST" to get a user by username, to get the full User object, call get using the user's id
     @functools.lru_cache()

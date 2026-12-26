@@ -12,13 +12,13 @@ from gitlab.base import RESTObject
 
 from gitlabform.constants import EXIT_INVALID_INPUT, EXIT_PROCESSING_ERROR
 from gitlabform.configuration import Configuration
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.project.branches_processor import BranchesProcessor
 
 
 class FilesProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab, config: Configuration, strict: bool):
+    def __init__(self, gitlab: PythonGitlab, config: Configuration, strict: bool):
         super().__init__("files", gitlab)
         self.config = config
         self.strict = strict

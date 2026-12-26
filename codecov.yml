@@ -25,5 +25,4 @@ flags:
       - gitlabform/processors/project/project_push_rules_processor.py
       - gitlabform/gitlab/projects.py
       - gitlabform/gitlab/branches.py
-      - gitlabform/gitlab/core.py
     carryforward: true

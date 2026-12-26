@@ -1,7 +1,7 @@
 from typing import List
 
 from gitlabform.configuration import Configuration
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors import AbstractProcessors
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.project.badges_processor import ProjectBadgesProcessor
@@ -47,7 +47,7 @@ from gitlabform.processors.project.remote_mirrors_processor import RemoteMirrors
 
 
 class ProjectProcessors(AbstractProcessors):
-    def __init__(self, gitlab: GitLab, config: Configuration, strict: bool, log_level: int):
+    def __init__(self, gitlab: PythonGitlab, config: Configuration, strict: bool, log_level: int):
         super().__init__(gitlab, config, strict)
         self.processors: List[AbstractProcessor] = [
             # Order of processors matter. GitLabForm will process config sections

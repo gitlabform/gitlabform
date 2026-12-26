@@ -1,5 +1,4 @@
 import pytest
-from unittest.mock import MagicMock
 
 from gitlabform import EXIT_INVALID_INPUT
 from gitlabform.configuration import Configuration
@@ -8,7 +7,6 @@ from gitlabform.configuration.transform import (
     UserTransformer,
     ImplicitNameTransformer,
 )
-from gitlabform.gitlab import GitLab
 
 
 def test__config__with_access_level_names__branches():
@@ -45,7 +43,7 @@ def test__config__with_access_level_names__branches():
     """
     configuration = Configuration(config_string=config_yaml)
 
-    transformer = AccessLevelsTransformer(MagicMock(GitLab))
+    transformer = AccessLevelsTransformer()
     transformer.transform(configuration)
 
     config_with_numbers = f"""
@@ -102,7 +100,7 @@ def test__config__with_access_level_names__group_ldap_links():
     """
     configuration = Configuration(config_string=config_yaml)
 
-    transformer = AccessLevelsTransformer(MagicMock(GitLab))
+    transformer = AccessLevelsTransformer()
     transformer.transform(configuration)
 
     config_with_numbers = f"""
@@ -145,7 +143,7 @@ def test__config__with_access_level_names__branches_premium_syntax():
     """
     configuration = Configuration(config_string=config_yaml)
 
-    transformer = AccessLevelsTransformer(MagicMock(GitLab))
+    transformer = AccessLevelsTransformer()
     transformer.transform(configuration)
 
     config_with_numbers = f"""
@@ -183,7 +181,7 @@ def test__config__with_access_level_names__security_manager():
     """
     configuration = Configuration(config_string=config_yaml)
 
-    transformer = AccessLevelsTransformer(MagicMock(GitLab))
+    transformer = AccessLevelsTransformer()
     transformer.transform(configuration)
 
     config_with_numbers = f"""
@@ -220,7 +218,7 @@ def test__config__with_access_level_names__invalid_name():
               - access_level: maintainer # ...or the whole access levels, like in the other syntax
     """
     configuration = Configuration(config_string=config_yaml)
-    transformer = AccessLevelsTransformer(MagicMock(GitLab))
+    transformer = AccessLevelsTransformer()
 
     with pytest.raises(SystemExit) as e:
         transformer.transform(configuration)

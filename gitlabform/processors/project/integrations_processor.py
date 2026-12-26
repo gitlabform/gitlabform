@@ -2,12 +2,12 @@ from logging import info
 
 from gitlab.exceptions import GitlabDeleteError
 from gitlab.v4.objects import Project, ProjectIntegration
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class IntegrationsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("integrations", gitlab)
 
     def _process_configuration(self, project_and_group: str, configuration: dict):

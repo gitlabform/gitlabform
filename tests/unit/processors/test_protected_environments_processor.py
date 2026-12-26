@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from gitlabform.processors.project.protected_environments_processor import ProtectedEnvironmentsProcessor
 
@@ -8,8 +8,7 @@ DEVELOPER_ACCESS = [{"access_level": 30}]
 
 class TestProtectedEnvironmentsProcessor:
     def setup_method(self):
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            self.processor = ProtectedEnvironmentsProcessor(MagicMock())
+        self.processor = ProtectedEnvironmentsProcessor(MagicMock())
         self.gl = MagicMock()
         self.processor.gl = self.gl
 

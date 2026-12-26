@@ -2,12 +2,12 @@ from logging import debug, warning
 from typing import Any, cast
 from gitlab.v4.objects import Project
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class ProjectSecuritySettingsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("project_security_settings", gitlab)
 
     def _get_current_state(self, project_path: str) -> dict:

@@ -41,6 +41,7 @@ dependencies = [
     "requests==2.34.2",
     "rich==15.0.0",
     "ruamel.yaml==0.19.1",
+    "urllib3==2.8.0",
     "yamlpath==3.9.1",
 ]
 

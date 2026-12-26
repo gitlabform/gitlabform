@@ -2,7 +2,7 @@ from logging import info
 from typing import Dict, List
 
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.labels_processor import LabelsProcessor
 
@@ -10,7 +10,7 @@ from gitlab.v4.objects import Group
 
 
 class GroupLabelsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_labels", gitlab)
         self._labels_processor = LabelsProcessor()
 
