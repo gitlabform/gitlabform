@@ -3,7 +3,7 @@ from logging import critical
 from gitlabform.constants import EXIT_INVALID_INPUT
 from gitlab import GitlabGetError
 
-from gitlabform.gitlab.python_gitlab import PythonGitlab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.lists import OmissionReason, Groups
 
 
