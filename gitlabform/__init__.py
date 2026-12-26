@@ -31,8 +31,7 @@ from gitlabform.constants import (
 from gitlab import GitlabError, GitlabGetError
 from requests import RequestException
 
-from gitlabform.gitlab import GitlabWrapper
-from gitlabform.gitlab.python_gitlab import PythonGitlab
+from gitlabform.gitlab import GitlabWrapper, PythonGitlab
 from gitlabform.lists import Entities
 from gitlabform.lists.filter import GroupsAndProjectsFilters
 from gitlabform.lists.groups import GroupsProvider
