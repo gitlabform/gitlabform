@@ -25,8 +25,8 @@ class ConfigurationTransformers:
     def __init__(self, gitlab: PythonGitlab, log_level: int):
         self.user_transformer = UserTransformer(gitlab)
         self.group_transformer = GroupTransformer(gitlab)
-        self.implicit_name_transformer = ImplicitNameTransformer(gitlab)
-        self.access_level_transformer = AccessLevelsTransformer(gitlab)
+        self.implicit_name_transformer = ImplicitNameTransformer()
+        self.access_level_transformer = AccessLevelsTransformer()
         self.log_level = log_level
 
     def transform(self, configuration: Configuration) -> None:
@@ -159,10 +159,6 @@ class ImplicitNameTransformer(ConfigurationTransformer):
        smth_else: <...>
     """
 
-    def __init__(self, gitlab: PythonGitlab):
-        # this transformer doesn't need to call gitlab
-        pass
-
     def _do_transform(self, configuration: Configuration) -> None:
         logging_args = SimpleNamespace(quiet=False, verbose=False, debug=False)
         processor = Processor(ConsolePrinter(logging_args), configuration.config)
@@ -188,10 +184,6 @@ class AccessLevelsTransformer(ConfigurationTransformer):
     this class allows providing them as strings and transforms these strings into
     the appropriate numbers.
     """
-
-    def __init__(self, gitlab: PythonGitlab):
-        # this transformer doesn't need to call gitlab
-        pass
 
     def _do_transform(self, configuration: Configuration):
         logging_args = SimpleNamespace(quiet=False, verbose=False, debug=False)

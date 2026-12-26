@@ -28,8 +28,7 @@ A python_gitlab instance `./gitlabform/gitlab/python_gitlab.py` is provided on `
   to process and omitting unneeded ones to get the effective lists (`gitlabform.lists.*`) and finally processors
   are used to apply the groups and projects configurations in GitLab,
 
-* `gitlabform.gitlab.*` - contains the GitLab API client code, grouped mostly by the GitLab API 
-* `gitlabform.gitlab.*` - contains the GitLab API client code, using `python-gitlab` library.
+* `gitlabform.gitlab.*` - contains the GitLab API client code, using the `python-gitlab` library.
 
 * `gitlabform.configuration.*` - contains the logic for reading the config from YAML file or a string
   (the latter is only for testing) and getting an effective config per GitLab project by merging
