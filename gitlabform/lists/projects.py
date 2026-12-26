@@ -10,7 +10,7 @@ from gitlabform.lists.groups import GroupsProvider
 from gitlab import GitlabGetError
 from gitlab.v4.objects import Project
 
-from gitlabform.gitlab.python_gitlab import PythonGitlab
+from gitlabform.gitlab import PythonGitlab
 
 
 class ProjectsProvider(GroupsProvider):
