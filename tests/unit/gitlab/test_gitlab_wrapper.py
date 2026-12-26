@@ -85,6 +85,17 @@ class TestGitlabWrapperClientKwargs:
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")
+    def test_api_version_in_the_config_is_ignored(self, mock_python_gitlab, mock_graphql):
+        configuration = configuration_with(
+            {"url": "https://gitlab.example.com", "token": "test-token", "api_version": "3"}
+        )
+
+        _ = GitlabWrapper(configuration)
+
+        assert mock_python_gitlab.call_args.kwargs["api_version"] == "4"
+
+    @patch("gitlabform.gitlab.GraphQL")
+    @patch("gitlabform.gitlab.PythonGitlab")
     def test_config_keys_named_like_internal_params_are_not_passed(self, mock_python_gitlab, mock_graphql):
         configuration = configuration_with(
             {"url": "https://gitlab.example.com", "token": "test-token", "graphql": "x", "kwargs": "y"}

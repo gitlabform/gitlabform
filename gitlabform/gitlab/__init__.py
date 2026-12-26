@@ -48,6 +48,8 @@ class GitlabWrapper:
         "self",
         "graphql",
         "kwargs",
+        # always passed as "4"
+        "api_version",
     }
 
     # Parameters accepted by python-gitlab's GraphQL.__init__
