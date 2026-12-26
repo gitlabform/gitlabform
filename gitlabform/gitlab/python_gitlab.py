@@ -12,6 +12,18 @@ from packaging import version
 from logging import info, warning
 
 
+class PrivateTokenAndBearerAuth(requests.auth.AuthBase):
+    # GitLab accepts personal access tokens in both headers, but OAuth2 access tokens only as a Bearer
+    # token. PRIVATE-TOKEN keeps personal access tokens working behind a proxy that strips Authorization.
+    def __init__(self, token: str) -> None:
+        self.token = token
+
+    def __call__(self, r: requests.PreparedRequest) -> requests.PreparedRequest:
+        r.headers["PRIVATE-TOKEN"] = self.token
+        r.headers["Authorization"] = f"Bearer {self.token}"
+        return r
+
+
 # Extends the python-gitlab class to add convenience wrappers for common functionality used within gitlabform
 class PythonGitlab(Gitlab):
     def __init__(
@@ -63,6 +75,12 @@ class PythonGitlab(Gitlab):
             for name, value in {"max_retries": max_retries, "obey_rate_limit": obey_rate_limit}.items()
             if value is not None
         }
+
+    def _set_auth_info(self) -> None:
+        super()._set_auth_info()
+        # python-gitlab sends a private_token only in the PRIVATE-TOKEN header
+        if self.private_token:
+            self._auth = PrivateTokenAndBearerAuth(self.private_token)
 
     def http_request(self, *args: Any, **kwargs: Any) -> requests.Response:
         for name, value in self._request_defaults.items():

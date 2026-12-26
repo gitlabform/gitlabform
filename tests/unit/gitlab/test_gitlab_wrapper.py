@@ -174,8 +174,8 @@ class TestGitlabWrapperClientKwargs:
         assert call_kwargs["private_token"] == "my-secret-token"
 
     @patch("gitlabform.gitlab.GraphQL")
-    def test_requests_send_the_token_in_the_private_token_header(self, mock_graphql):
-        """Test that the real python-gitlab client sends the token in the PRIVATE-TOKEN header"""
+    def test_requests_send_the_token_in_both_headers(self, mock_graphql):
+        """Test that the real python-gitlab client sends the token as PRIVATE-TOKEN and as Bearer token"""
         configuration = configuration_with(
             {
                 "url": "https://gitlab.example.com",
@@ -188,6 +188,7 @@ class TestGitlabWrapperClientKwargs:
         request = gl._auth(request)
 
         assert request.headers["PRIVATE-TOKEN"] == "my-secret-token"
+        assert request.headers["Authorization"] == "Bearer my-secret-token"
 
     @patch("gitlabform.gitlab.GraphQL")
     @patch("gitlabform.gitlab.PythonGitlab")

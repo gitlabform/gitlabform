@@ -1,4 +1,5 @@
 import pytest
+import requests
 from gitlab import GitlabGetError, GitlabListError, GitlabParsingError
 
 from gitlabform.gitlab.python_gitlab import PythonGitlab
@@ -275,3 +276,33 @@ class TestPythonGitlab:
             python_gitlab.log_connection_details()
 
         assert mock_http_request.call_args.kwargs["max_retries"] == 0
+
+    # ---------------------------------------------------------- authentication
+
+    @staticmethod
+    def _headers_sent_by(python_gitlab: PythonGitlab) -> requests.structures.CaseInsensitiveDict:
+        response = requests.Response()
+        response.status_code = 200
+        response._content = b"{}"
+        response.headers["Content-Type"] = "application/json"
+        with patch.object(python_gitlab.session, "send", return_value=response) as send:
+            python_gitlab.http_get("/version")
+        return send.call_args.args[0].headers
+
+    def test_private_token_is_sent_in_both_headers(self):
+        # so that OAuth2 access tokens work too, which GitLab only accepts as a Bearer token
+        python_gitlab = PythonGitlab(MagicMock(), url="https://gitlab.example.com", private_token="secret")
+
+        headers = self._headers_sent_by(python_gitlab)
+
+        assert headers["PRIVATE-TOKEN"] == "secret"
+        assert headers["Authorization"] == "Bearer secret"
+
+    def test_other_kinds_of_authentication_are_left_to_python_gitlab(self):
+        python_gitlab = PythonGitlab(MagicMock(), url="https://gitlab.example.com", job_token="job")
+
+        headers = self._headers_sent_by(python_gitlab)
+
+        assert headers["JOB-TOKEN"] == "job"
+        assert "PRIVATE-TOKEN" not in headers
+        assert "Authorization" not in headers
