@@ -58,7 +58,7 @@ dev = [
 ]
 # Minimum set of dependencies required to execute the test suite.
 test = [
-    "coverage==7.17.3",
+    "coverage==7.17.5",
     "cryptography==50.0.2",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
