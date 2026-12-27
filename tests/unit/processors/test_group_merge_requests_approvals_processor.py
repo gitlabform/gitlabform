@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from gitlab.exceptions import GitlabError
@@ -27,10 +27,7 @@ def settings_in_gitlab(**overrides) -> dict:
 
 class TestGroupMergeRequestsApprovalsProcessor:
     def setup_method(self):
-        self.gitlab = MagicMock()
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            self.processor = GroupMergeRequestsApprovalsProcessor(self.gitlab)
-        self.processor.gl = MagicMock()
+        self.processor = GroupMergeRequestsApprovalsProcessor(MagicMock())
 
         group = MagicMock()
         group.id = 42

@@ -4,7 +4,7 @@ from typing import Any, cast
 from gitlab.exceptions import GitlabError
 from gitlab.v4.objects.groups import Group
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 REQUIREMENTS_HINT = (
@@ -14,7 +14,7 @@ REQUIREMENTS_HINT = (
 
 
 class GroupMergeRequestsApprovalsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_merge_requests_approvals", gitlab)
 
     def _can_proceed(self, group: str, configuration: dict) -> bool:

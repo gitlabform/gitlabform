@@ -11,7 +11,7 @@ from gitlabform import util
 from gitlabform.constants import EXIT_INVALID_INPUT
 from gitlabform.configuration import Configuration
 from gitlabform.gitlab import AccessLevel
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 
 # Configuration transformers are classes which take the input configuration as YAML and change it
 # to from the more user-friendly input to an output that is more applicable to passing to GitLab
@@ -22,11 +22,11 @@ from gitlabform.gitlab import GitLab
 
 
 class ConfigurationTransformers:
-    def __init__(self, gitlab: GitLab, log_level: int):
+    def __init__(self, gitlab: PythonGitlab, log_level: int):
         self.user_transformer = UserTransformer(gitlab)
         self.group_transformer = GroupTransformer(gitlab)
-        self.implicit_name_transformer = ImplicitNameTransformer(gitlab)
-        self.access_level_transformer = AccessLevelsTransformer(gitlab)
+        self.implicit_name_transformer = ImplicitNameTransformer()
+        self.access_level_transformer = AccessLevelsTransformer()
         self.log_level = log_level
 
     def transform(self, configuration: Configuration) -> None:
@@ -66,7 +66,7 @@ class ConfigurationTransformer(ABC):
 
 
 class UserTransformer(ConfigurationTransformer):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         self.gitlab = gitlab
 
     def _do_transform(self, configuration: Configuration) -> None:
@@ -81,7 +81,7 @@ class UserTransformer(ConfigurationTransformer):
             ):
                 user = node_coordinate.parent.pop("user")
 
-                node_coordinate.parent["user_id"] = self.gitlab._get_user_id(user)
+                node_coordinate.parent["user_id"] = self.gitlab.get_user_id(user)
         except YAMLPathException as e:
             # this just means that we haven't found any keys in YAML
             # under the given path
@@ -96,7 +96,7 @@ class UserTransformer(ConfigurationTransformer):
                 user_ids = []
                 users = node_coordinate.parent.pop("users")
                 for user in users:
-                    user_id = self.gitlab._get_user_id(user)
+                    user_id = self.gitlab.get_user_id(user)
                     user_ids.append(user_id)
                 node_coordinate.parent["user_ids"] = user_ids
         except YAMLPathException as e:
@@ -106,7 +106,7 @@ class UserTransformer(ConfigurationTransformer):
 
 
 class GroupTransformer(ConfigurationTransformer):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         self.gitlab = gitlab
 
     def _do_transform(self, configuration: Configuration) -> None:
@@ -119,7 +119,7 @@ class GroupTransformer(ConfigurationTransformer):
                 mustexist=True,
             ):
                 group = node_coordinate.parent.pop("group")
-                node_coordinate.parent["group_id"] = self.gitlab._get_group_id(group)
+                node_coordinate.parent["group_id"] = self.gitlab.get_group_id(group)
 
         except YAMLPathException as e:
             # this just means that we haven't found any keys in YAML
@@ -134,7 +134,7 @@ class GroupTransformer(ConfigurationTransformer):
                 group_ids = []
                 groups = node_coordinate.parent.pop("groups")
                 for group in groups:
-                    group_id = self.gitlab._get_group_id(group)
+                    group_id = self.gitlab.get_group_id(group)
                     group_ids.append(group_id)
                 node_coordinate.parent["group_ids"] = group_ids
         except YAMLPathException:
@@ -158,10 +158,6 @@ class ImplicitNameTransformer(ConfigurationTransformer):
      foo: # a 'name' field will be created as -> name: foo
        smth_else: <...>
     """
-
-    def __init__(self, gitlab: GitLab):
-        # this transformer doesn't need to call gitlab
-        pass
 
     def _do_transform(self, configuration: Configuration) -> None:
         logging_args = SimpleNamespace(quiet=False, verbose=False, debug=False)
@@ -188,10 +184,6 @@ class AccessLevelsTransformer(ConfigurationTransformer):
     this class allows providing them as strings and transforms these strings into
     the appropriate numbers.
     """
-
-    def __init__(self, gitlab: GitLab):
-        # this transformer doesn't need to call gitlab
-        pass
 
     def _do_transform(self, configuration: Configuration):
         logging_args = SimpleNamespace(quiet=False, verbose=False, debug=False)

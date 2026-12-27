@@ -1,14 +1,14 @@
 from logging import debug
 from typing import List
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlab.v4.objects import Group, GroupSAMLGroupLink
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class GroupSAMLLinksProcessor(AbstractProcessor):
 
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_saml_links", gitlab)
 
     def _process_configuration(self, group_path_and_name: str, configuration: dict) -> None:

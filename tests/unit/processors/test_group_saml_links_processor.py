@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from gitlabform.processors.group.group_saml_links_processor import GroupSAMLLinksProcessor
 from gitlabform.processors.util.decorators import SafeDict
@@ -7,8 +7,7 @@ from gitlabform.processors.util.decorators import SafeDict
 class TestGroupSAMLLinksProcessor:
     def setup_method(self):
         self.gitlab = MagicMock()
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            self.processor = GroupSAMLLinksProcessor(self.gitlab)
+        self.processor = GroupSAMLLinksProcessor(self.gitlab)
         self.processor.gl = MagicMock()
 
     @staticmethod

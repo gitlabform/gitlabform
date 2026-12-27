@@ -6,12 +6,12 @@ from gitlab.exceptions import GitlabGetError
 from gitlab.v4.objects import Project, ProjectApprovalRule
 
 from gitlabform.constants import EXIT_INVALID_INPUT
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class MergeRequestsApprovalRules(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("merge_requests_approval_rules", gitlab)
 
     def _process_configuration(self, project_and_group: str, configuration: Dict):

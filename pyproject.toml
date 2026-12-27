@@ -37,10 +37,11 @@ dependencies = [
     "markupsafe==3.0.4",
     "mergedeep==1.3.4",
     "packaging==26.4",
-    "python-gitlab[graphql]==9.0.1",
+    "python-gitlab[graphql]==9.1.0",
     "requests==2.34.2",
     "rich==15.0.0",
     "ruamel.yaml==0.19.1",
+    "urllib3==2.8.1",
     "yamlpath==3.9.1",
 ]
 
@@ -52,12 +53,12 @@ dev = [
     { include-group = "lint" },
     { include-group = "docs" },
     { include-group = "release" },
-    "commitizen==4.19.4",
-    "prek==0.5.11",
+    "commitizen==4.20.1",
+    "prek==0.5.12",
 ]
 # Minimum set of dependencies required to execute the test suite.
 test = [
-    "coverage==7.17.3",
+    "coverage==7.17.5",
     "cryptography==50.0.2",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
@@ -76,10 +77,10 @@ lint = [
 ]
 # Documentation generation stack.
 docs = [
-    "markdown==3.11.3",
+    "markdown==3.11.4",
     "zensical==0.1.3",
     "pygments==2.21.0",
-    "pymdown-extensions==13.1.1",
+    "pymdown-extensions==13.1.2",
 ]
 # Tools required for building and verifying releases.
 release = [

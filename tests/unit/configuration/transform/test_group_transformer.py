@@ -4,7 +4,7 @@ from gitlabform.configuration import Configuration
 from gitlabform.configuration.transform import (
     GroupTransformer,
 )
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 
 
 def test__transform_for_merge_request_approvals() -> None:
@@ -20,13 +20,13 @@ def test__transform_for_merge_request_approvals() -> None:
     """
     configuration = Configuration(config_string=config_yaml)
 
-    gitlab_mock = MagicMock(GitLab)
-    gitlab_mock._get_group_id = MagicMock(side_effect=[123])
+    gitlab_mock = MagicMock(PythonGitlab)
+    gitlab_mock.get_group_id = MagicMock(side_effect=[123])
 
     transformer = GroupTransformer(gitlab_mock)
     transformer.transform(configuration, last=True)
 
-    assert gitlab_mock._get_group_id.call_count == 1
+    assert gitlab_mock.get_group_id.call_count == 1
 
     expected_transformed_config_yaml = f"""
     projects_and_groups:
