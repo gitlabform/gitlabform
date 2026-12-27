@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from gitlab import GitlabDeleteError
@@ -8,8 +8,7 @@ from gitlabform.processors.project.members_processor import MembersProcessor
 
 class TestMembersProcessorGroups:
     def setup_method(self):
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            self.processor = MembersProcessor(MagicMock())
+        self.processor = MembersProcessor(MagicMock())
         self.gl = MagicMock()
         self.processor.gl = self.gl
 

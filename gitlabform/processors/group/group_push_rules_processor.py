@@ -1,7 +1,7 @@
 from logging import info, debug
 from typing import Dict
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 from gitlab.v4.objects.groups import Group
@@ -9,7 +9,7 @@ from gitlab.exceptions import GitlabGetError
 
 
 class GroupPushRulesProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_push_rules", gitlab)
 
     def _process_configuration(self, group: str, configuration: Dict):

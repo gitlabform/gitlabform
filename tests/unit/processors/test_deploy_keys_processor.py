@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from gitlab.exceptions import GitlabCreateError
@@ -11,8 +11,7 @@ OTHER_PUBLIC_KEY = "ssh-rsa BBBBB3NzaC1yc2EAAAA some comment"
 
 class TestDeployKeysProcessor:
     def setup_method(self):
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            self.processor = DeployKeysProcessor(MagicMock())
+        self.processor = DeployKeysProcessor(MagicMock())
         self.gl = MagicMock()
         self.processor.gl = self.gl
 
