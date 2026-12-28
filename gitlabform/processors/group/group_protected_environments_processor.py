@@ -54,10 +54,7 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
                     self._delete_protected_environment(group, name)
                     self._create_protected_environment(group, env_config)
                 else:
-                    info(
-                        f" * {entity_name} of {self.configuration_name} in {group_name}"
-                        f" doesn't need an update."
-                    )
+                    info(f" * {entity_name} of {self.configuration_name} in {group_name}" f" doesn't need an update.")
             else:
                 info(f" * Adding {entity_name} of {self.configuration_name} in {group_name}")
                 self._create_protected_environment(group, env_config)
@@ -66,7 +63,7 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
         if enforce:
             for existing in existing_envs:
                 existing_name = existing.get("name")
-                if existing_name not in processed_names:
+                if existing_name is not None and existing_name not in processed_names:
                     info(
                         f"Deleting protected environment '{existing_name}' of {self.configuration_name}"
                         f" in {group_name} as it's not in config and enforce is set to true."

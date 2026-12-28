@@ -140,3 +140,18 @@ class TestGroupProtectedEnvironmentsProcessor:
 
         self.gl.http_delete.assert_called_once_with("/groups/123/protected_environments/staging")
         assert configuration["protected_environments"] == {"enforce": True}
+
+    def test_enforce_skips_malformed_existing_entry_without_name(self):
+        managed = self._env("production", MAINTAINER_ACCESS)
+        malformed = {"name": None, "deploy_access_levels": MAINTAINER_ACCESS}
+        self._group(managed, malformed)
+
+        self._process(
+            {
+                "enforce": True,
+                "prod": {"name": "production", "deploy_access_levels": MAINTAINER_ACCESS},
+            }
+        )
+
+        self.gl.http_delete.assert_not_called()
+        self.gl.http_post.assert_not_called()
