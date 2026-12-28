@@ -1,10 +1,13 @@
 
+
+
 <!doctype html>
 <html lang="en" class="no-js">
   <head>
     
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
+      
       
       
       
@@ -20,7 +23,7 @@
       
       
       <link rel="icon" href="../gitlabform-logo-favicon.png">
-      <meta name="generator" content="zensical-0.1.1">
+      <meta name="generator" content="zensical-0.1.3">
     
     
       
@@ -37,6 +40,7 @@
           
         
         <link rel="stylesheet" href="../assets/stylesheets/classic/palette.813d4b3f.min.css">
+      
       
       
 
@@ -1729,19 +1733,13 @@
 </table>
 <h4 id="advanced-parameters">Advanced parameters<a class="headerlink" href="#advanced-parameters" title="Permanent link">&para;</a></h4>
 <p>Any additional parameters specified under <code>gitlab:</code> will be passed to the <a href="https://python-gitlab.readthedocs.io/en/stable/api-usage.html#gitlab-client">python-gitlab</a> library if supported.</p>
-<div class="admonition note">
-<p class="admonition-title">Migration in progress</p>
-<p>GitLabForm hasn't yet fully migrated to python-gitlab. Some processors still use a legacy REST client.
-See <a href="https://github.com/gitlabform/gitlabform/issues/73">issue #73</a> for migration progress.</p>
-</div>
 <p>See the parameters supported by python-gitlab REST API and GraphQL client in <a href="https://github.com/python-gitlab/python-gitlab/blob/main/docs/api-usage-advanced.rst">https://github.com/python-gitlab/python-gitlab/blob/main/docs/api-usage-advanced.rst</a>.</p>
-<p><strong>Legacy REST client parameters</strong> (for requests not yet migrated to python-gitlab):</p>
-<p>Some of the parameters are passed to the legacy REST client used by GitLabForm for requests not yet migrated to python-gitlab. (See the migration status above.)</p>
-<ul>
-<li><code>max_retries</code>: Number of times to retry failed API requests (default: <code>3</code>)</li>
-<li><code>backoff_factor</code>: Factor for exponential backoff between retries (default: <code>0.25</code>)</li>
-<li><code>retry_transient_errors</code>: Retry requests that fail due to transient errors (429, 5xx) (default: <code>true</code>)</li>
-</ul>
+<p><strong>Retries:</strong> python-gitlab retries requests that get a 429 (Too Many Requests), waiting as long as GitLab asks in
+the <code>Retry-After</code> header, unless <code>obey_rate_limit</code> is set to <code>false</code>. With <code>retry_transient_errors</code> enabled, it also
+retries the transient server errors 500, 502, 503, 504 and 520-530, with an exponential backoff. For the REST API it
+then also retries connection errors and timeouts; the GraphQL API does not retry those. <code>max_retries</code> sets the maximum
+number of retries per request for both APIs; without it, python-gitlab's default of 10 is used, except for the
+connection check at startup, which uses 3 so that it fails fast.</p>
 <p><strong>Default parameters for python-gitlab clients used by GitLabForm:</strong></p>
 <table>
 <thead>
@@ -1768,20 +1766,20 @@ See <a href="https://github.com/gitlabform/gitlabform/issues/73">issue #73</a> f
 <tr>
 <td><code>max_retries</code></td>
 <td>int</td>
-<td><code>3</code></td>
-<td>Number of times to retry failed API requests</td>
-</tr>
-<tr>
-<td><code>backoff_factor</code></td>
-<td>float</td>
-<td><code>0.25</code></td>
-<td>Factor for exponential backoff between retries</td>
+<td><code>10</code> (python-gitlab's default)</td>
+<td>Maximum number of retries per request</td>
 </tr>
 <tr>
 <td><code>retry_transient_errors</code></td>
 <td>bool</td>
 <td><code>true</code></td>
-<td>Retry requests that fail due to transient errors (429, 5xx)</td>
+<td>Also retry requests that fail with a transient server error (500, 502, 503, 504, 520-530), and for the REST API also with a connection error or a timeout</td>
+</tr>
+<tr>
+<td><code>user_agent</code></td>
+<td>string</td>
+<td><code>GitLabForm/&lt;version&gt; (python-gitlab/&lt;version&gt;)</code></td>
+<td>User-Agent header sent with all requests, so GitLab admins can recognize the requests made by GitLabForm</td>
 </tr>
 </tbody>
 </table>
@@ -2058,7 +2056,8 @@ For the above configuration, for a project <code>group_1/project_1</code> the de
       <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["navigation.indexes"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
     
     
-      <script src="../assets/javascripts/bundle.3cb411a8.min.js"></script>
+      <script src="../assets/javascripts/bundle.9e76c64c.min.js"></script>
+      
       
     
   </body>
