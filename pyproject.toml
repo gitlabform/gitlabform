@@ -108,6 +108,7 @@ gitlabform = "gitlabform.run:run"
 glf-dev = "dev.main:main"
 
 [tool.pytest.ini_options]
+testpaths = ["tests/unit"]
 filterwarnings = ["ignore::DeprecationWarning"]
 markers = [
     "requires_license: marks tests which require GitLab paid (Premium) license",
