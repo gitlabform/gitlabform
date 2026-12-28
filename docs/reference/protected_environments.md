@@ -6,12 +6,12 @@
 
 This section purpose is to manage [protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html#protected-environments).
 
-GitLabForm supports protected environments at both levels:
+GitLabForm supports two separate sections for protected environments:
 
-* **Group-level protected environments** — configured under a group (e.g. `group_1/*`), applied using GitLab's [Group Protected Environments API](https://docs.gitlab.com/api/group_protected_environments/).
-* **Project-level protected environments** — configured under a project (e.g. `group_1/project_1`), applied using GitLab's [Protected Environments API](https://docs.gitlab.com/api/protected_environments/).
+* **Group-level protected environments** (`group_protected_environments`) — configured under a group (e.g. `group_1/*`), applied using GitLab's [Group Protected Environments API](https://docs.gitlab.com/api/group_protected_environments/). The key names must be GitLab deployment tiers: `production`, `staging`, `testing`, `development`, or `other`.
+* **Project-level protected environments** (`protected_environments`) — configured under a project (e.g. `group_1/project_1`), applied using GitLab's [Protected Environments API](https://docs.gitlab.com/api/protected_environments/). Key names here can be any environment names.
 
-Key names here are just any labels, except if the key name is `enforce` and is set to `true` - then only the protected environments defined here will remain in the group/project, all other will be deleted.
+For both sections, if the key name is `enforce` and is set to `true`, then only the protected environments defined in that section will remain at that level; all others will be deleted.
 
 The supported values are like documented in the [protect environment endpoint of the Protected environments API](https://docs.gitlab.com/ee/api/protected_environments.html#protect-repository-environments), with the following changes:
 
@@ -41,9 +41,9 @@ Example (group-level):
 ```yaml
 projects_and_groups:
   group_1/*:
-    protected_environments:
+    group_protected_environments:
       enforce: true
-      env_1: # name of the environment
+      production: # deployment tier: production, staging, testing, development or other
         deploy_access_levels:
           - access_level: maintainer
           - user: johndoe
