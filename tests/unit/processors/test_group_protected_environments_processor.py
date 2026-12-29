@@ -1,4 +1,6 @@
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, call
+
+import pytest
 
 from gitlabform.configuration import Configuration
 from gitlabform.processors.group import GroupProcessors
@@ -252,3 +254,70 @@ class TestGroupProtectedEnvironmentsProcessor:
 
         self.gl.http_delete.assert_called_once_with("/groups/42/protected_environments/staging")
         assert configuration["group_protected_environments"] == {"enforce": True}
+
+    def test_skip_false_control_key_is_ignored_without_mutating_config(self):
+        self._group(group_id=42)
+        env_config = {"name": "production", "deploy_access_levels": MAINTAINER_ACCESS}
+        configuration = {"group_protected_environments": {"skip": False, "production": env_config}}
+
+        self.processor._process_configuration("test-group", configuration)
+
+        self.gl.http_post.assert_called_once_with("/groups/42/protected_environments", post_data=env_config)
+        assert configuration["group_protected_environments"]["skip"] is False
+
+    def test_restores_previous_protection_when_recreation_fails(self):
+        existing = self._env(
+            "production",
+            [
+                {
+                    "id": 1,
+                    "access_level": 40,
+                    "access_level_description": "Maintainers",
+                    "user_id": None,
+                    "group_id": None,
+                }
+            ],
+            required_approval_count=0,
+            approval_rules=[
+                {
+                    "id": 10,
+                    "group_id": 55,
+                    "required_approvals": 1,
+                    "access_level": None,
+                    "access_level_description": "Group 55",
+                    "user_id": None,
+                    "group_inheritance_type": 0,
+                }
+            ],
+        )
+        self._group(existing, group_id=42)
+        bad_config = {"name": "production", "deploy_access_levels": [{"access_level": 999}]}
+        self.gl.http_post.side_effect = [RuntimeError("invalid access level"), None]
+
+        with pytest.raises(RuntimeError, match="invalid access level"):
+            self._process({"production": bad_config})
+
+        self.gl.http_delete.assert_called_once_with("/groups/42/protected_environments/production")
+        assert self.gl.http_post.call_args_list == [
+            call("/groups/42/protected_environments", post_data=bad_config),
+            call(
+                "/groups/42/protected_environments",
+                post_data={
+                    "name": "production",
+                    "deploy_access_levels": [{"access_level": 40}],
+                    "approval_rules": [{"group_id": 55, "required_approvals": 1, "group_inheritance_type": 0}],
+                },
+            ),
+        ]
+
+    def test_preserves_original_error_and_logs_when_restore_also_fails(self, caplog):
+        existing = self._env("production", MAINTAINER_ACCESS, required_approval_count=1)
+        self._group(existing, group_id=42)
+        bad_config = {"name": "production", "deploy_access_levels": DEVELOPER_ACCESS}
+        self.gl.http_post.side_effect = [RuntimeError("create failed"), RuntimeError("restore failed")]
+
+        with caplog.at_level("ERROR"), pytest.raises(RuntimeError, match="create failed"):
+            self._process({"production": bad_config})
+
+        assert any("Failed to restore previous protected environment" in r.message for r in caplog.records)
+        assert any("restore failed" in r.message for r in caplog.records)

@@ -1,7 +1,53 @@
-from logging import info
-from typing import Any, Callable, Dict, Sequence, Tuple
+from logging import error, info, warning
+from typing import Any, Callable, Dict, List, Sequence, Tuple
 
 ExistingProtectedEnvironment = Tuple[str, Dict[str, Any], Callable[[], Any]]
+
+_DEPLOY_ACCESS_LEVEL_WRITABLE_KEYS: Tuple[str, ...] = (
+    "access_level",
+    "user_id",
+    "group_id",
+    "group_inheritance_type",
+)
+_APPROVAL_RULE_WRITABLE_KEYS: Tuple[str, ...] = (
+    "access_level",
+    "user_id",
+    "group_id",
+    "required_approvals",
+    "group_inheritance_type",
+)
+
+
+def _sanitize_rules(rules: Any, writable_keys: Tuple[str, ...]) -> List[Dict[str, Any]]:
+    if not isinstance(rules, list):
+        return []
+    sanitized: List[Dict[str, Any]] = []
+    for rule in rules:
+        if not isinstance(rule, dict):
+            continue
+        entry = {k: rule[k] for k in writable_keys if k in rule and rule[k] is not None}
+        if entry:
+            sanitized.append(entry)
+    return sanitized
+
+
+def _build_restore_payload(name: str, existing_env: Dict[str, Any]) -> Dict[str, Any]:
+    payload: Dict[str, Any] = {"name": existing_env.get("name", name)}
+    deploy_access_levels = _sanitize_rules(
+        existing_env.get("deploy_access_levels"),
+        _DEPLOY_ACCESS_LEVEL_WRITABLE_KEYS,
+    )
+    if deploy_access_levels:
+        payload["deploy_access_levels"] = deploy_access_levels
+    approval_rules = _sanitize_rules(
+        existing_env.get("approval_rules"),
+        _APPROVAL_RULE_WRITABLE_KEYS,
+    )
+    if approval_rules:
+        payload["approval_rules"] = approval_rules
+    elif existing_env.get("required_approval_count") is not None:
+        payload["required_approval_count"] = existing_env["required_approval_count"]
+    return payload
 
 
 def sync_protected_environments(
@@ -12,10 +58,11 @@ def sync_protected_environments(
     create_env: Callable[[Dict[str, Any]], Any],
     needs_update: Callable[[Dict[str, Any], Dict[str, Any]], bool],
 ) -> None:
-    # copy, so that popping "enforce" does not mutate the shared configuration,
+    # copy, so that popping control keys does not mutate the shared configuration,
     # which is reused when this method is retried
     envs_to_process: Dict[str, Any] = dict(configured_envs)
     enforce = envs_to_process.pop("enforce", False)
+    envs_to_process.pop("skip", None)
 
     processed_names: set[str] = set()
 
@@ -46,7 +93,22 @@ def sync_protected_environments(
                 # flags to replace access levels, and python-gitlab lacks an update method.
                 info(f" * Recreating {entity_name} of {configuration_name} in {entity_path}")
                 matching[2]()
-                create_env(env_payload)
+                try:
+                    create_env(env_payload)
+                except Exception:
+                    restore_payload = _build_restore_payload(name, matching[1])
+                    warning(
+                        f"Failed to recreate protected environment '{name}' of {configuration_name}"
+                        f" in {entity_path}; attempting to restore previous protection."
+                    )
+                    try:
+                        create_env(restore_payload)
+                    except Exception as restore_exc:
+                        error(
+                            f"Failed to restore previous protected environment '{name}' of"
+                            f" {configuration_name} in {entity_path}: {restore_exc}"
+                        )
+                    raise
             else:
                 info(f" * {entity_name} of {configuration_name} in {entity_path}" f" doesn't need an update.")
         else:
