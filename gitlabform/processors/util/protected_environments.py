@@ -106,7 +106,8 @@ def sync_protected_environments(
                     except Exception as restore_exc:
                         error(
                             f"Failed to restore previous protected environment '{name}' of"
-                            f" {configuration_name} in {entity_path}: {restore_exc}"
+                            f" {configuration_name} in {entity_path}: {restore_exc}."
+                            f" Recreate it manually with: {restore_payload}"
                         )
                     raise
             else:

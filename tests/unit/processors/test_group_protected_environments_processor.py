@@ -321,3 +321,6 @@ class TestGroupProtectedEnvironmentsProcessor:
 
         assert any("Failed to restore previous protected environment" in r.message for r in caplog.records)
         assert any("restore failed" in r.message for r in caplog.records)
+        assert any(
+            "Recreate it manually with:" in r.message and "'access_level': 40" in r.message for r in caplog.records
+        )
