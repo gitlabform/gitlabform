@@ -5,7 +5,10 @@ from gitlab.exceptions import GitlabCreateError, GitlabUpdateError, GitlabDelete
 from gitlab.v4.objects import Project, ProjectRemoteMirror
 from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
-from gitlabform.processors.util.mirrors import normalize_mirror_url_for_comparison
+from gitlabform.processors.util.mirrors import (
+    normalize_mirror_url_for_comparison,
+    report_mirror_details,
+)
 
 
 class RemoteMirrorsProcessor(AbstractProcessor):
@@ -124,7 +127,7 @@ class RemoteMirrorsProcessor(AbstractProcessor):
                 info(f"📋 Final Remote Mirror Report for '{project_and_group}':")
                 for mirror in final_mirrors:
                     info("  " + "─" * 30)  # Visual separator using a light line
-                    self._report_mirror_details(mirror)
+                    report_mirror_details(mirror)
                 info("  " + "─" * 30)
 
     def _handle_public_key_display(self, project: Project, mirror_obj: ProjectRemoteMirror, norm_url: str) -> None:
@@ -249,26 +252,3 @@ class RemoteMirrorsProcessor(AbstractProcessor):
             info(f"Triggered sync for remote mirror '{mirror_url}' result={result}")
         except Exception as e:
             warning(f"Failed to trigger sync for remote mirror id={mirror_id} url={mirror_url}: {e}")
-
-    def _report_mirror_details(self, mirror: ProjectRemoteMirror) -> None:
-        """Prints every attribute of the mirror object, one per line."""
-
-        mirror_data = mirror.asdict()
-
-        # Mapping statuses to helpful visual cues
-        status_icons = {
-            "finished": "✅",
-            "started": "⏳",
-            "scheduled": "📅",
-            "failed": "❌",
-            "none": "⚪",
-        }
-
-        for key, value in sorted(mirror_data.items()):
-            if key == "update_status":
-                icon = status_icons.get(value, "❓")
-                info(f"    - {key}: {icon} {value}")
-            elif key == "last_error" and value:
-                info(f"    - {key}: ⚠️ {value}")
-            else:
-                info(f"    - {key}: {value}")

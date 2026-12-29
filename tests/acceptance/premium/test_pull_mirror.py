@@ -89,7 +89,24 @@ class TestProjectPullMirrorProcessor:
         assert mirror.enabled is True
         assert mirror.mirror_trigger_builds is True
 
-    def test_pull_mirror_disable(self, project: Project, mirror_source_url: str, caplog) -> None:
+    def test_pull_mirror_print_details(self, project: Project, mirror_source_url: str, caplog) -> None:
+        config = f"""
+        projects_and_groups:
+          {project.path_with_namespace}:
+            pull_mirror:
+              url: {mirror_source_url}
+              enabled: true
+              print_details: true
+        """
+
+        with caplog.at_level(logging.INFO):
+            run_gitlabform(config, project.path_with_namespace)
+
+        assert f"Final Pull Mirror Report for '{project.path_with_namespace}'" in caplog.text
+        assert "- update_status:" in caplog.text
+        assert f"- url: {mask_mirror_url_credentials(mirror_source_url)}" in caplog.text
+
+    def test_pull_mirror_disable(self, project: Project, mirror_source_url: str) -> None:
         # Ensure the mirror exists
         self.test_pull_mirror_create(project, mirror_source_url)
 
@@ -107,11 +124,30 @@ class TestProjectPullMirrorProcessor:
             project.pull_mirror.get()
         assert "not mirrored" in str(e.value)
 
-        # a second disable run is idempotent: the mirror now looks absent,
-        # and without a 'url' there is nothing to configure
+    def test_pull_mirror_delete(self, project: Project, mirror_source_url: str, caplog) -> None:
+        # Ensure the mirror exists
+        self.test_pull_mirror_create(project, mirror_source_url)
+
+        config = f"""
+        projects_and_groups:
+          {project.path_with_namespace}:
+            pull_mirror:
+              delete: true
+        """
+
         with caplog.at_level(logging.INFO):
             run_gitlabform(config, project.path_with_namespace)
-        assert "Skip configuring pull mirror" in caplog.text
+
+        assert "Deleted pull mirror" in caplog.text
+        with pytest.raises(GitlabGetError) as e:
+            project.pull_mirror.get()
+        assert "not mirrored" in str(e.value)
+
+        # a second run is idempotent, as the mirror no longer exists
+        caplog.clear()
+        with caplog.at_level(logging.INFO):
+            run_gitlabform(config, project.path_with_namespace)
+        assert "Skip deleting pull mirror, because it doesn't exist" in caplog.text
 
     def test_pull_mirror_force_pull(self, project_for_function: Project, mirror_source_url: str, caplog) -> None:
         config = f"""
@@ -167,7 +203,7 @@ class TestProjectPullMirrorProcessor:
 
         assert "Pull mirror remains unchanged" in caplog.text
 
-    def test_pull_mirror_disabled_with_url_is_not_created(
+    def test_pull_mirror_disabled_with_url_is_left_to_gitlab(
         self, project_for_function: Project, mirror_source_url: str, caplog
     ) -> None:
         project = project_for_function
@@ -182,13 +218,13 @@ class TestProjectPullMirrorProcessor:
         with caplog.at_level(logging.INFO):
             run_gitlabform(config, project.path_with_namespace)
 
-        assert "Skip configuring pull mirror" in caplog.text
-        assert "Creating pull mirror" not in caplog.text
+        # the config is passed on, and GitLab reports a disabled mirror as not mirrored
+        assert "Creating pull mirror" in caplog.text
         with pytest.raises(GitlabGetError) as e:
             project.pull_mirror.get()
         assert "not mirrored" in str(e.value)
 
-    def test_pull_mirror_url_without_enabled_is_not_created(
+    def test_pull_mirror_url_without_enabled_is_left_to_gitlab(
         self, project_for_function: Project, mirror_source_url: str, caplog
     ) -> None:
         project = project_for_function
@@ -202,8 +238,8 @@ class TestProjectPullMirrorProcessor:
         with caplog.at_level(logging.INFO):
             run_gitlabform(config, project.path_with_namespace)
 
-        assert "'enabled: true' is not set" in caplog.text
-        assert "Creating pull mirror" not in caplog.text
+        # GitLab only enables a new pull mirror when 'enabled: true' is set
+        assert "Creating pull mirror" in caplog.text
         with pytest.raises(GitlabGetError) as e:
             project.pull_mirror.get()
         assert "not mirrored" in str(e.value)

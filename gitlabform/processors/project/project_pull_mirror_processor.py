@@ -3,14 +3,17 @@ from logging import info, warning
 
 from gitlab.exceptions import GitlabCreateError, GitlabGetError, GitlabUpdateError
 from gitlab.v4.objects import Project, ProjectPullMirror
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.difference_logger import DifferenceLogger
 from gitlabform.processors.util.mirrors import (
     MASK,
     mask_mirror_url_credentials,
     normalize_mirror_url_for_comparison,
+    report_mirror_details,
 )
+
+GITLABFORM_KEYS = ("delete", "force_update", "force_pull", "print_details")
 
 
 class ProjectPullMirrorProcessor(AbstractProcessor):
@@ -30,12 +33,13 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
     mirror_branch_regex.
 
     Additionally, the following GitLabForm-specific keys are supported:
+    * delete: (boolean) If true, removes the pull mirror. The API provides no
+      delete, so this disables the mirror, which is how GitLab removes it.
     * force_update: (boolean) If true, forces an update call even if the config
       looks unchanged (useful for updating credentials, which GitLab masks).
     * force_pull: (boolean) If true, triggers an immediate pull sync.
-
-    The API provides no way to delete a pull mirror; set "enabled: false" to
-    stop mirroring.
+    * print_details: (boolean) If true, prints the full details of the pull
+      mirror found in GitLab after the configuration is applied.
 
     Configuration example:
 
@@ -45,7 +49,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
       only_mirror_protected_branches: false
     """
 
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("pull_mirror", gitlab)
 
     def _process_configuration(self, project_and_group: str, configuration: Dict[str, Any]) -> None:
@@ -53,26 +57,37 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
 
         mirror_payload: Dict[str, Any] = (configuration.get("pull_mirror") or {}).copy()
 
+        delete: bool = mirror_payload.pop("delete", False)
         force_update: bool = mirror_payload.pop("force_update", False)
         force_pull: bool = mirror_payload.pop("force_pull", False)
+        print_details: bool = mirror_payload.pop("print_details", False)
 
-        mirror_in_gitlab: Optional[ProjectPullMirror] = None
-        if mirror_payload or force_pull:
-            mirror_in_gitlab = self._get_pull_mirror(project)
+        if delete:
+            self._delete_pull_mirror(project)
+        else:
+            self._apply_pull_mirror(project, mirror_payload, force_update, force_pull)
+
+        if print_details:
+            self._print_details(project, project_and_group)
+
+    def _apply_pull_mirror(
+        self,
+        project: Project,
+        mirror_payload: Dict[str, Any],
+        force_update: bool,
+        force_pull: bool,
+    ) -> None:
+        # the payload is empty when only GitLabForm-specific keys are set
+        if not mirror_payload and not force_pull:
+            return
+
+        mirror_in_gitlab: Optional[ProjectPullMirror] = self._get_pull_mirror(project)
 
         failed_action: Optional[str] = None
         if mirror_payload:
             if mirror_in_gitlab:
                 if not self._update_existing_mirror(project, mirror_in_gitlab, mirror_payload, force_update):
                     failed_action = "update"
-            elif mirror_payload.get("enabled") is False:
-                # GitLab reports a disabled pull mirror as not mirrored
-                info("Skip configuring pull mirror, because it doesn't exist and 'enabled' is false")
-            elif "url" not in mirror_payload:
-                info("Skip configuring pull mirror, because it doesn't exist and no 'url' is set")
-            elif not mirror_payload.get("enabled"):
-                # GitLab leaves a new pull mirror disabled without it
-                warning("Skip configuring pull mirror, because it doesn't exist and 'enabled: true' is not set")
             else:
                 mirror_in_gitlab = self._create_new_mirror(project, mirror_payload)
                 if not mirror_in_gitlab:
@@ -81,8 +96,6 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         if force_pull:
             if failed_action:
                 info(f"Skip triggering pull mirror sync, because the pull mirror {failed_action} failed")
-            elif mirror_payload.get("enabled") is False:
-                info("Skip triggering pull mirror sync, because the pull mirror is disabled")
             elif not mirror_in_gitlab:
                 info("Skip triggering pull mirror sync, because the project has no pull mirror")
             else:
@@ -169,6 +182,19 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
             warning(f"Failed to create pull mirror: {e}")
             return None
 
+    def _delete_pull_mirror(self, project: Project) -> None:
+        if not self._get_pull_mirror(project):
+            info("Skip deleting pull mirror, because it doesn't exist")
+            return
+
+        info("Deleting pull mirror")
+        try:
+            # the API has no delete, disabling is how GitLab removes a pull mirror
+            project.pull_mirror.update(new_data={"enabled": False})
+            info("Deleted pull mirror")
+        except GitlabUpdateError as e:
+            warning(f"Failed to delete pull mirror: {e}")
+
     def _sync_pull_mirror(self, project: Project) -> None:
         info("Triggering pull mirror sync")
         try:
@@ -177,12 +203,26 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         except GitlabCreateError as e:
             warning(f"Failed to trigger pull mirror sync: {e}")
 
+    def _print_details(self, project: Project, project_and_group: str) -> None:
+        # fetched again to show the final state after all changes
+        mirror = self._get_pull_mirror(project)
+        if not mirror:
+            info("🔍 No pull mirror found for this project.")
+            return
+
+        info(f"📋 Final Pull Mirror Report for '{project_and_group}':")
+        info("  " + "─" * 30)
+        report_mirror_details(mirror)
+        info("  " + "─" * 30)
+
     def _print_diff(self, project_or_project_and_group: str, entity_config, diff_only_changed: bool):
         """Overrides the base diff so that it shows what a real run would do."""
         current = self._get_current_state(project_or_project_and_group)
         desired = self._get_desired_state(entity_config)
 
-        if current:
+        if (entity_config or {}).get("delete"):
+            desired = {"enabled": False} if current else {}
+        elif current:
             if not (entity_config or {}).get("force_update"):
                 desired.pop("auth_user", None)
                 desired.pop("auth_password", None)
@@ -192,9 +232,6 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
                 current.get("url") or ""
             ):
                 desired["url"] = current["url"]
-        elif not desired.get("enabled") or "url" not in desired:
-            # nothing is created in these cases
-            desired = {}
 
         DifferenceLogger.log_diff(
             f"{self.configuration_name} changes",
@@ -212,8 +249,8 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         # mask the secrets, as the diff is printed; GitLab masks them the same
         # way in the current state
         desired = dict(entity_config or {})
-        desired.pop("force_update", None)
-        desired.pop("force_pull", None)
+        for key in GITLABFORM_KEYS:
+            desired.pop(key, None)
         if desired.get("auth_password"):
             desired["auth_password"] = MASK
         if desired.get("url"):
