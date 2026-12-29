@@ -6,6 +6,27 @@ For details on how to migrate between major versions, please refer to the [upgra
 
 ---
 
+## 6.5.0
+
+### Bug Fixes
+
+* OAuth2 access tokens work again as `token` [#1528](https://github.com/gitlabform/gitlabform/pull/1528). ([rickbrouwer](https://github.com/rickbrouwer))
+* exit with a clear error when the GitLab token is not set [#1528](https://github.com/gitlabform/gitlabform/pull/1528). ([rickbrouwer](https://github.com/rickbrouwer))
+* ignore `api_version` in the `gitlab` section instead of crashing on it [#1528](https://github.com/gitlabform/gitlabform/pull/1528). ([rickbrouwer](https://github.com/rickbrouwer))
+* do not skip groups that only share a name prefix with a skipped group [#1547](https://github.com/gitlabform/gitlabform/pull/1547). ([Bungic](https://github.com/Bungic))
+
+### Refactors
+
+* absorb the legacy REST core into PythonGitlab [#1528](https://github.com/gitlabform/gitlabform/pull/1528). ([rickbrouwer](https://github.com/rickbrouwer))
+    * All requests now go through python-gitlab, which retries them itself and waits as long as the `Retry-After` header says. The `backoff_factor` setting in the `gitlab` section is no longer used: it is ignored, with a warning.
+    * Without an explicit `max_retries`, python-gitlab's default of 10 retries per request now applies instead of 3. The connection check at startup still uses 3, so it fails fast.
+
+### Dependencies
+
+* Update various dependencies to newer versions.
+
+Thanks to all the contributors of this release!
+
 ## 6.4.0
 
 ### Features

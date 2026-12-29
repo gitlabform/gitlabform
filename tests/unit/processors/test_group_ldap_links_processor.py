@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from gitlab.exceptions import GitlabCreateError, GitlabListError
@@ -8,8 +8,7 @@ from gitlabform.processors.group.group_ldap_links_processor import GroupLDAPLink
 
 class TestGroupLDAPLinksProcessor:
     def setup_method(self):
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            self.processor = GroupLDAPLinksProcessor(MagicMock())
+        self.processor = GroupLDAPLinksProcessor(MagicMock())
         self.gl = MagicMock()
         self.processor.gl = self.gl
 

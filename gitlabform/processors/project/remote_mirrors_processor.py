@@ -3,7 +3,7 @@ from logging import info, warning
 
 from gitlab.exceptions import GitlabCreateError, GitlabUpdateError, GitlabDeleteError
 from gitlab.v4.objects import Project, ProjectRemoteMirror
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.mirrors import normalize_mirror_url_for_comparison
 
@@ -39,7 +39,7 @@ class RemoteMirrorsProcessor(AbstractProcessor):
         force_push: true
     """
 
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("remote_mirrors", gitlab)
 
     @staticmethod

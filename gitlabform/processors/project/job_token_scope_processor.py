@@ -1,6 +1,6 @@
 from typing import List
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors import AbstractProcessor
 from logging import warning, info, debug
 
@@ -8,7 +8,7 @@ from gitlab.v4.objects import Project, ProjectJobTokenScope
 
 
 class JobTokenScopeProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("job_token_scope", gitlab)
 
     def _process_configuration(self, project_and_group: str, configuration: dict):
