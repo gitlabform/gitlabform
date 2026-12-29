@@ -15,10 +15,10 @@ For both sections, if the key name is `enforce` and is set to `true`, then only 
 
 The supported values are like documented in the [protect environment endpoint of the Protected environments API](https://docs.gitlab.com/ee/api/protected_environments.html#protect-repository-environments), with the following changes:
 
-* `user` with a username can be used instead of `user_id` with a user id,
-* `group` with a group name can be used instead of `group_id` with a group id.
+* in `deploy_access_levels`, `user` with a username can be used instead of `user_id` with a user id,
+* in `deploy_access_levels`, `group` with a group name can be used instead of `group_id` with a group id.
 * `access_level` can have a string from the [valid access levels](https://docs.gitlab.com/ee/api/protected_environments.html#valid-access-levels) as a value instead of just a number,
-* using `approval_rules` may work but this has not been tested yet, 
+* using `approval_rules` may work but this has not been tested yet,
 
 Example (project-level):
 

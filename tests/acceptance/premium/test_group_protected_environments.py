@@ -102,6 +102,13 @@ class TestGroupProtectedEnvironments:
         assert [environment["name"] for environment in environments] == ["production"]
 
     def test__group_protected_environments_does_not_apply_to_projects(self, group, project):
+        project.protected_environments.create(
+            {
+                "name": "project-env",
+                "deploy_access_levels": [{"access_level": AccessLevel.MAINTAINER.value}],
+            }
+        )
+
         config = f"""
         projects_and_groups:
           {group.full_path}/*:
@@ -114,4 +121,5 @@ class TestGroupProtectedEnvironments:
 
         run_gitlabform(config, project)
 
-        assert project.protected_environments.list() == []
+        names = [env.name for env in project.protected_environments.list()]
+        assert names == ["project-env"]
