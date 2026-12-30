@@ -1,9 +1,11 @@
 from unittest.mock import MagicMock
 
 import pytest
-from gitlab import GitlabGetError, GitlabListError
+from gitlab import Gitlab, GitlabGetError, GitlabHttpError, GitlabListError
+from gitlab.v4.objects import Project, ProjectFile
 
 from gitlabform.processors.project.files_processor import FilesProcessor
+from gitlabform.processors.util.decorators import SafeDict
 
 
 def _make_branch(name: str, branch_id: str = "abc123"):
@@ -325,3 +327,35 @@ class TestProcessBranch:
         self.processor.process_branch(self.branch, cfg, "README.md", self.project, "g/p")
 
         self.processor.get_file_content_as_template.assert_called_once()
+
+
+class TestModifyFileDealingWithBranchProtection:
+    def test_second_attempt_finds_commit_message_of_file_in_subdirectory(self):
+        # A real ProjectFile, because its save() URL-encodes file_path ("docs/notes.md" -> "docs%2Fnotes.md")
+        gl = Gitlab("https://gitlab.example.com")
+        gl.http_put = MagicMock(
+            side_effect=[
+                GitlabHttpError("You are not allowed to push into this branch", response_code=400),
+                {"file_path": "docs/notes.md", "branch": "main"},
+            ]
+        )
+        gl.http_delete = MagicMock()
+        project = Project(gl.projects, {"id": 1, "archived": False})
+        repo_file = ProjectFile(project.files, {"file_path": "docs/notes.md", "ref": "main"})
+
+        processor = FilesProcessor(MagicMock(), MagicMock(), strict=False)
+        processor.branch_processor = MagicMock()
+        configuration = SafeDict(
+            {
+                "branches": {"main": {"protected": True}},
+                "files": {"docs/notes.md": {"commit_message": "Update notes", "skip_ci": True}},
+            }
+        )
+
+        processor.modify_file_dealing_with_branch_protection(
+            project, _make_branch("main"), repo_file, "modify", configuration, "new content"
+        )
+
+        messages = [call.kwargs["post_data"]["commit_message"] for call in gl.http_put.call_args_list]
+        assert messages == ["Update notes [skip ci]", "Update notes [skip ci]"]
+        processor.branch_processor.protect_branch.assert_called_once()
