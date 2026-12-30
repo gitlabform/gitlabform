@@ -30,7 +30,13 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
 
     @classmethod
     def _entry_matches_config(cls, from_gitlab: dict[str, Any], from_local_cfg: dict[str, Any]) -> bool:
-        if cls._entry_identity(from_gitlab) != cls._entry_identity(from_local_cfg):
+        gitlab_identity = cls._entry_identity(from_gitlab)
+        local_identity = cls._entry_identity(from_local_cfg)
+        # An entry without any identity cannot be matched reliably; treat it as different
+        # rather than letting two identity-less entries collapse into each other.
+        if gitlab_identity is None or local_identity is None:
+            return False
+        if gitlab_identity != local_identity:
             return False
         # Compare every key configured locally. A key missing/null in GitLab is a real
         # difference, while keys only present in GitLab are API metadata and are ignored.
@@ -38,6 +44,8 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
 
     @classmethod
     def _access_entries_diff_analyzer(cls, cfg_key: str, cfg_in_gitlab: list, local_cfg: list) -> bool:
+        cfg_in_gitlab = cfg_in_gitlab or []
+        local_cfg = local_cfg or []
         if len(cfg_in_gitlab) != len(local_cfg):
             return True
 
@@ -150,15 +158,19 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
         the request, so existing entries that should be replaced or removed must be explicitly
         updated (with their ``id``) or destroyed (with ``id`` and ``_destroy``).
         """
+        existing_entries = existing_entries or []
+        desired_entries = desired_entries or []
         remaining = {index: entry for index, entry in enumerate(existing_entries)}
         payload: list[dict[str, Any]] = []
 
         for desired in desired_entries:
             desired_identity = cls._entry_identity(desired)
-            match_index = next(
-                (index for index, entry in remaining.items() if cls._entry_identity(entry) == desired_identity),
-                None,
-            )
+            match_index = None
+            if desired_identity is not None:
+                match_index = next(
+                    (index for index, entry in remaining.items() if cls._entry_identity(entry) == desired_identity),
+                    None,
+                )
             if match_index is None:
                 payload.append(dict(desired))
                 continue

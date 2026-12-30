@@ -254,6 +254,30 @@ class TestGroupProtectedEnvironmentsProcessor:
         self.gl.http_post.assert_not_called()
         assert existing["deploy_access_levels"] == [{"id": 10, "access_level": 40}]
 
+    def test_updates_when_gitlab_returns_null_access_level_list(self):
+        existing = self._env("production", None)
+        self._group(existing)
+        env_config = {"name": "production", "deploy_access_levels": MAINTAINER_ACCESS}
+
+        self._process({"prod": env_config})
+
+        self.gl.http_put.assert_called_once_with(
+            "/groups/123/protected_environments/production",
+            post_data={"deploy_access_levels": MAINTAINER_ACCESS},
+        )
+        self.gl.http_delete.assert_not_called()
+        self.gl.http_post.assert_not_called()
+
+    def test_identity_less_entries_are_not_matched(self):
+        existing = self._env("production", [{}])
+        self._group(existing)
+
+        self._process({"prod": {"name": "production", "deploy_access_levels": MAINTAINER_ACCESS}})
+
+        self.gl.http_put.assert_called_once()
+        self.gl.http_delete.assert_not_called()
+        self.gl.http_post.assert_not_called()
+
     def test_delete_false_is_ignored_and_not_sent_to_the_api(self):
         # "delete" is a gitlabform control key: an explicit "delete: false" must not
         # trigger an update on every run, nor end up in the API payload
