@@ -364,6 +364,25 @@ class TestGroupProtectedEnvironmentsProcessor:
         self.gl.http_delete.assert_not_called()
         self.gl.http_post.assert_not_called()
 
+    def test_list_returning_none_does_not_crash(self):
+        group = self._group()
+        self.gl.http_list.return_value = None
+
+        self._process({})
+
+        self.gl.http_delete.assert_not_called()
+        self.gl.http_post.assert_not_called()
+        self.gl.http_put.assert_not_called()
+
+    def test_none_configured_environments_does_not_crash(self):
+        self._group()
+
+        self.processor._process_configuration("test/group", {"group_protected_environments": None})
+
+        self.gl.http_delete.assert_not_called()
+        self.gl.http_post.assert_not_called()
+        self.gl.http_put.assert_not_called()
+
 
 def test_group_section_does_not_leak_into_project_protected_environments():
     configuration = Configuration(config_string="""

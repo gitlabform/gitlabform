@@ -20,6 +20,8 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
 
     @staticmethod
     def _entry_identity(entry: dict[str, Any]):
+        if not isinstance(entry, dict):
+            return None
         if entry.get("user_id") is not None:
             return "user_id", entry["user_id"]
         if entry.get("group_id") is not None:
@@ -89,17 +91,24 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
     def _process_configuration(self, group_name: str, configuration: dict):
         # copy, so that popping "enforce" does not mutate the shared configuration,
         # which is reused when this method is retried
-        configured_envs: dict = dict(configuration.get("group_protected_environments", {}))
+        configured_envs: dict = dict(configuration.get("group_protected_environments") or {})
         enforce = configured_envs.pop("enforce", False)
 
         group: Group = self.gl.get_group_by_path_cached(group_name)
-        existing_envs: list[dict[str, Any]] = self._list_protected_environments(group)
+        existing_envs: list[dict[str, Any]] = self._list_protected_environments(group) or []
 
         processed_names: set = set()
 
         for entity_name, env_config in configured_envs.items():
-            name = env_config["name"]
-            matching = next((env for env in existing_envs if env.get("name") == name), None)
+            if not isinstance(env_config, dict):
+                continue
+            name = env_config.get("name")
+            if name is None:
+                continue
+            matching = next(
+                (env for env in existing_envs if isinstance(env, dict) and env.get("name") == name),
+                None,
+            )
 
             if env_config.get("delete", False):
                 if matching:
@@ -130,6 +139,8 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
 
         if enforce:
             for existing in existing_envs:
+                if not isinstance(existing, dict):
+                    continue
                 existing_name = existing.get("name")
                 if existing_name is not None and existing_name not in processed_names:
                     info(
@@ -146,7 +157,8 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
         return f"{base}/{quote(str(name), safe='')}"
 
     def _list_protected_environments(self, group: Group) -> list[dict[str, Any]]:
-        return list(self.gl.http_list(self._api_path(group), get_all=True))
+        result = self.gl.http_list(self._api_path(group), get_all=True)
+        return list(result) if result is not None else []
 
     @classmethod
     def _reconcile_access_entries(
@@ -160,10 +172,12 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
         """
         existing_entries = existing_entries or []
         desired_entries = desired_entries or []
-        remaining = {index: entry for index, entry in enumerate(existing_entries)}
+        remaining = {index: entry for index, entry in enumerate(existing_entries) if isinstance(entry, dict)}
         payload: list[dict[str, Any]] = []
 
         for desired in desired_entries:
+            if not isinstance(desired, dict):
+                continue
             desired_identity = cls._entry_identity(desired)
             match_index = None
             if desired_identity is not None:
@@ -183,7 +197,7 @@ class GroupProtectedEnvironmentsProcessor(AbstractProcessor):
                 payload.append(entry)
 
         for existing in remaining.values():
-            if existing.get("id") is not None:
+            if isinstance(existing, dict) and existing.get("id") is not None:
                 payload.append({"id": existing["id"], "_destroy": True})
 
         return payload
