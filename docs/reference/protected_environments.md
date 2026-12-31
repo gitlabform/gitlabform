@@ -17,6 +17,8 @@ The supported values are like documented in the [protect environment endpoint of
 
 * in `deploy_access_levels`, `user` with a username can be used instead of `user_id` with a user id,
 * in `deploy_access_levels`, `group` with a group name can be used instead of `group_id` with a group id.
+* in `approval_rules`, `user` with a username can be used instead of `user_id` with a user id,
+* in `approval_rules`, `group` with a group name can be used instead of `group_id` with a group id.
 * `access_level` can have a string from the [valid access levels](https://docs.gitlab.com/ee/api/protected_environments.html#valid-access-levels) as a value instead of just a number,
 * using `approval_rules` may work but this has not been tested yet,
 

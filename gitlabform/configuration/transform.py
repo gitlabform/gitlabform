@@ -75,18 +75,19 @@ class UserTransformer(ConfigurationTransformer):
         processor = Processor(log, configuration.config)
         info("Getting user ids for users defined in protect_environments config")
         for section_name in ("protected_environments", "group_protected_environments"):
-            try:
-                for node_coordinate in processor.get_nodes(
-                    f"projects_and_groups.*.{section_name}.*.deploy_access_levels.user",
-                    mustexist=True,
-                ):
-                    user = node_coordinate.parent.pop("user")
+            for access_path in ("deploy_access_levels", "approval_rules"):
+                try:
+                    for node_coordinate in processor.get_nodes(
+                        f"projects_and_groups.*.{section_name}.*.{access_path}.user",
+                        mustexist=True,
+                    ):
+                        user = node_coordinate.parent.pop("user")
 
-                    node_coordinate.parent["user_id"] = self.gitlab.get_user_id(user)
-            except YAMLPathException as e:
-                # this just means that we haven't found any keys in YAML
-                # under the given path
-                pass
+                        node_coordinate.parent["user_id"] = self.gitlab.get_user_id(user)
+                except YAMLPathException as e:
+                    # this just means that we haven't found any keys in YAML
+                    # under the given path
+                    pass
 
         info("Getting user ids for users defined in merge_requests_approval_rules config")
         try:
@@ -115,18 +116,18 @@ class GroupTransformer(ConfigurationTransformer):
         processor = Processor(ConsolePrinter(logging_args), configuration.config)
 
         for section_name in ("protected_environments", "group_protected_environments"):
-            try:
-                for node_coordinate in processor.get_nodes(
-                    f"projects_and_groups.*.{section_name}.*.deploy_access_levels.group",
-                    mustexist=True,
-                ):
-                    group = node_coordinate.parent.pop("group")
-                    node_coordinate.parent["group_id"] = self.gitlab.get_group_id(group)
-
-            except YAMLPathException as e:
-                # this just means that we haven't found any keys in YAML
-                # under the given path
-                pass
+            for access_path in ("deploy_access_levels", "approval_rules"):
+                try:
+                    for node_coordinate in processor.get_nodes(
+                        f"projects_and_groups.*.{section_name}.*.{access_path}.group",
+                        mustexist=True,
+                    ):
+                        group = node_coordinate.parent.pop("group")
+                        node_coordinate.parent["group_id"] = self.gitlab.get_group_id(group)
+                except YAMLPathException as e:
+                    # this just means that we haven't found any keys in YAML
+                    # under the given path
+                    pass
 
         try:
             for node_coordinate in processor.get_nodes(
