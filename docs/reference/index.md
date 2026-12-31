@@ -87,6 +87,27 @@ connection check at startup, which uses 3 so that it fails fast.
 | `retry_transient_errors` | bool | `true` | Also retry requests that fail with a transient server error (500, 502, 503, 504, 520-530), and for the REST API also with a connection error or a timeout |
 | `user_agent` | string | `GitLabForm/<version> (python-gitlab/<version>)` | User-Agent header sent with all requests, so GitLab admins can recognize the requests made by GitLabForm |
 
+## Reading values from environment variables
+
+Any string value in the config can be read from an environment variable with the `!env` tag, so that secrets do not have to be committed to git:
+
+```yaml
+projects_and_groups:
+  my-group/my-project:
+    pull_mirror:
+      url: "https://example.com/some/repo.git"
+      auth_user: "mirror-bot"
+      auth_password: !env PULL_MIRROR_TOKEN
+```
+
+In GitLab CI, [CI/CD variables](https://docs.gitlab.com/ci/variables/) are injected as environment variables, so this reads straight from a CI/CD variable. The variable must be of type "Variable" (a "File" type variable resolves to a file path, not the content) and marking it "Masked" is recommended. Note that "Protected" variables only exist in jobs on protected branches/tags.
+
+If the environment variable is not set, GitLabForm aborts with an error before processing anything.
+
+!!! warning
+
+    The resolved value is used as if it was written in the config, so it will appear in the effective configuration output file (`--output-file`) and may appear in dry-run diffs of sections that do not mask secrets.
+
 ## Projects and groups configuration
 
 ### Configuration hierarchy
