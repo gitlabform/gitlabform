@@ -162,3 +162,42 @@ def test__transform_for_protected_environments_approval_rules_user() -> None:
 
     expected_transformed_config = Configuration(config_string=expected_transformed_config_yaml)
     assert configuration.config == expected_transformed_config.config
+
+
+def test__transform_for_group_protected_environments_approval_rules_user() -> None:
+    config_yaml = """
+    projects_and_groups:
+      "foo/*":
+        group_protected_environments:
+          production:
+            deploy_access_levels:
+              - access_level: maintainer
+            approval_rules:
+              - access_level: developer
+                user: jsmith
+                required_approvals: 1
+    """
+    configuration = Configuration(config_string=config_yaml)
+
+    gitlab_mock = MagicMock(PythonGitlab)
+    gitlab_mock.get_user_id = MagicMock(side_effect=[78])
+
+    transformer = UserTransformer(gitlab_mock)
+    transformer.transform(configuration)
+
+    assert gitlab_mock.get_user_id.call_count == 1
+
+    expected_transformed_config_yaml = """
+    projects_and_groups:
+      "foo/*":
+        group_protected_environments:
+          production:
+            deploy_access_levels:
+              - access_level: maintainer
+            approval_rules:
+              - access_level: developer
+                user_id: 78
+                required_approvals: 1
+    """
+    expected_transformed_config = Configuration(config_string=expected_transformed_config_yaml)
+    assert configuration.config == expected_transformed_config.config
