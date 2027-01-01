@@ -5,10 +5,7 @@ from gitlab.exceptions import GitlabCreateError, GitlabGetError, GitlabUpdateErr
 from gitlab.v4.objects import Project, ProjectPullMirror
 from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
-from gitlabform.processors.util.difference_logger import DifferenceLogger
 from gitlabform.processors.util.mirrors import (
-    MASK,
-    mask_mirror_url_credentials,
     normalize_mirror_url_for_comparison,
     report_mirror_details,
 )
@@ -216,44 +213,25 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         report_mirror_details(mirror)
         info("  " + "─" * 30)
 
-    def _print_diff(self, project_or_project_and_group: str, entity_config, diff_only_changed: bool):
-        """Overrides the base diff so that it shows what a real run would do."""
-        current = self._get_current_state(project_or_project_and_group)
-        desired = self._get_desired_state(entity_config)
-
-        if (entity_config or {}).get("delete"):
-            desired = {"enabled": False} if current else {}
-        elif current:
-            if not (entity_config or {}).get("force_update"):
-                desired.pop("auth_user", None)
-                desired.pop("auth_password", None)
-            current = self._null_as_false(current, desired)
-            config_url = (entity_config or {}).get("url")
-            if config_url and normalize_mirror_url_for_comparison(config_url) == normalize_mirror_url_for_comparison(
-                current.get("url") or ""
-            ):
-                desired["url"] = current["url"]
-
-        DifferenceLogger.log_diff(
-            f"{self.configuration_name} changes",
-            current,
-            desired,
-            only_changed=diff_only_changed,
-        )
-
     def _get_current_state(self, project_and_group: str) -> dict:
         project: Project = self.gl.get_project_by_path_cached(project_and_group)
         mirror = self._get_pull_mirror(project)
-        return mirror.asdict() if mirror else {}
+        if not mirror:
+            return {}
+        current = mirror.asdict()
+        # GitLab adds the masked credentials to the URL it returns
+        current["url"] = normalize_mirror_url_for_comparison(current.get("url") or "")
+        return current
 
     def _get_desired_state(self, entity_config: dict) -> dict:
-        # mask the secrets, as the diff is printed; GitLab masks them the same
-        # way in the current state
         desired = dict(entity_config or {})
+        if desired.get("delete"):
+            return {"enabled": False}
         for key in GITLABFORM_KEYS:
             desired.pop(key, None)
-        if desired.get("auth_password"):
-            desired["auth_password"] = MASK
+        # GitLab never returns the credentials, so they cannot be compared
+        desired.pop("auth_user", None)
+        desired.pop("auth_password", None)
         if desired.get("url"):
-            desired["url"] = mask_mirror_url_credentials(desired["url"])
+            desired["url"] = normalize_mirror_url_for_comparison(desired["url"])
         return desired

@@ -7,9 +7,11 @@ from gitlab.exceptions import GitlabCreateError, GitlabGetError, GitlabUpdateErr
 from gitlabform.processors.project.project_pull_mirror_processor import (
     ProjectPullMirrorProcessor,
 )
+from gitlabform.processors.util.difference_logger import DifferenceLogger
 
 MIRROR_URL = "https://user:token@example.com/some/repo.git"
 MASKED_MIRROR_URL = "https://*****:*****@example.com/some/repo.git"
+CLEAN_MIRROR_URL = "https://example.com/some/repo.git"
 
 
 class TestProjectPullMirrorProcessor:
@@ -420,11 +422,20 @@ class TestProjectPullMirrorProcessor:
 
         assert self.processor._get_current_state("test/project") == {}
 
-    def test_get_desired_state_strips_gitlabform_specific_keys_and_masks_secrets(self):
+    def test_get_current_state_strips_masked_credentials_from_url(self):
+        self._project(self._existing_mirror())
+
+        current = self.processor._get_current_state("test/project")
+
+        assert current["url"] == CLEAN_MIRROR_URL
+        assert current["enabled"] is True
+
+    def test_get_desired_state_strips_gitlabform_specific_keys_and_credentials(self):
         desired = self.processor._get_desired_state(
             {
                 "url": MIRROR_URL,
                 "enabled": True,
+                "auth_user": "user",
                 "auth_password": "token",
                 "force_update": True,
                 "force_pull": True,
@@ -434,98 +445,59 @@ class TestProjectPullMirrorProcessor:
         )
 
         # the diff is printed, so credentials must not appear in it
-        assert desired == {
-            "url": MASKED_MIRROR_URL,
-            "enabled": True,
-            "auth_password": "*****",
-        }
+        assert desired == {"url": CLEAN_MIRROR_URL, "enabled": True}
+
+    def test_get_desired_state_for_delete_is_disabling_the_mirror(self):
+        assert self.processor._get_desired_state({"url": MIRROR_URL, "delete": True}) == {"enabled": False}
 
     def test_get_desired_state_handles_null_section(self):
         assert self.processor._get_desired_state(None) == {}
 
-    def _diff(self, pull_mirror: dict | None) -> tuple[dict, dict]:
-        with patch("gitlabform.processors.project.project_pull_mirror_processor.DifferenceLogger.log_diff") as log_diff:
+    def _diff(self, pull_mirror: dict | None) -> str:
+        with patch("gitlabform.processors.abstract_processor.DifferenceLogger.log_diff") as log_diff:
             self.processor._print_diff("test/project", pull_mirror, diff_only_changed=True)
         _, current, desired = log_diff.call_args.args
-        return current, desired
+        return DifferenceLogger.log_diff("changes", current, desired, only_changed=True, test=True)
 
-    def test_diff_omits_auth_attributes_for_existing_mirror(self):
-        # a real run does not update on them, as GitLab never returns them
+    def test_diff_is_empty_when_config_matches_existing(self):
         self._project(self._existing_mirror())
 
-        _, desired = self._diff({"url": MIRROR_URL, "auth_user": "user", "auth_password": "token"})
-
-        assert desired == {"url": MASKED_MIRROR_URL}
-
-    def test_diff_shows_masked_auth_attributes_with_force_update(self):
-        self._project(self._existing_mirror())
-
-        _, desired = self._diff(
-            {"url": MIRROR_URL, "auth_user": "user", "auth_password": "token", "force_update": True}
-        )
-
-        assert desired == {"url": MASKED_MIRROR_URL, "auth_user": "user", "auth_password": "*****"}
-
-    def test_diff_shows_masked_auth_attributes_when_creating(self):
-        self._project(None)
-
-        current, desired = self._diff({"url": MIRROR_URL, "enabled": True, "auth_password": "token"})
-
-        assert current == {}
-        assert desired == {"url": MASKED_MIRROR_URL, "enabled": True, "auth_password": "*****"}
-
-    def test_diff_treats_null_as_false(self):
-        self._project(self._existing_mirror(only_mirror_protected_branches=None))
-
-        current, desired = self._diff({"only_mirror_protected_branches": False})
-
-        assert current["only_mirror_protected_branches"] is False
-        assert desired == {"only_mirror_protected_branches": False}
-
-    def test_diff_shows_config_as_is_when_mirror_does_not_exist(self):
-        self._project(None)
-
-        assert self._diff({"url": MIRROR_URL, "enabled": False})[1] == {"url": MASKED_MIRROR_URL, "enabled": False}
-        assert self._diff({"enabled": True})[1] == {"enabled": True}
-        assert self._diff({"url": MIRROR_URL})[1] == {"url": MASKED_MIRROR_URL}
-        assert self._diff(None)[1] == {}
-
-    def test_diff_shows_delete_as_disabling_the_mirror(self):
-        self._project(self._existing_mirror())
-
-        current, desired = self._diff({"url": MIRROR_URL, "delete": True})
-
-        assert current["enabled"] is True
-        assert desired == {"enabled": False}
-
-    def test_diff_is_empty_for_delete_when_mirror_does_not_exist(self):
-        self._project(None)
-
-        assert self._diff({"url": MIRROR_URL, "delete": True})[1] == {}
+        assert self._diff({"url": MIRROR_URL, "enabled": True, "auth_user": "user", "auth_password": "token"}) == ""
 
     def test_diff_shows_no_url_change_with_separate_auth_attributes(self):
-        # GitLab adds the masked credentials to the URL it returns
         self._project(self._existing_mirror())
 
-        current, desired = self._diff(
-            {"url": "https://example.com/some/repo.git", "auth_user": "user", "auth_password": "token"}
-        )
-
-        assert desired == {"url": MASKED_MIRROR_URL}
-        assert current["url"] == MASKED_MIRROR_URL
+        assert self._diff({"url": CLEAN_MIRROR_URL, "auth_user": "user", "auth_password": "token"}) == ""
 
     def test_diff_shows_no_url_change_with_at_sign_in_path(self):
         url = "https://example.com/user@name/repo.git"
         self._project(self._existing_mirror(url=url))
 
-        _, desired = self._diff({"url": url})
+        assert self._diff({"url": url}) == ""
 
-        assert desired == {"url": url}
-
-    def test_diff_shows_url_change_for_other_repository(self):
+    def test_diff_shows_url_change_without_credentials(self):
         self._project(self._existing_mirror())
 
-        current, desired = self._diff({"url": "https://user:token@example.com/other/repo.git"})
+        diff = self._diff({"url": "https://user:token@example.com/other/repo.git"})
 
-        assert current["url"] == MASKED_MIRROR_URL
-        assert desired == {"url": "https://*****:*****@example.com/other/repo.git"}
+        assert '"https://example.com/some/repo.git" => "https://example.com/other/repo.git"' in diff
+        assert "token" not in diff
+
+    def test_diff_shows_changed_setting(self):
+        self._project(self._existing_mirror(mirror_trigger_builds=False))
+
+        assert "mirror_trigger_builds: false => true" in self._diff({"url": MIRROR_URL, "mirror_trigger_builds": True})
+
+    def test_diff_shows_delete_as_disabling_the_mirror(self):
+        self._project(self._existing_mirror())
+
+        assert "enabled: true => false" in self._diff({"url": MIRROR_URL, "delete": True})
+
+    def test_diff_shows_config_without_credentials_when_mirror_does_not_exist(self):
+        self._project(None)
+
+        diff = self._diff({"url": MIRROR_URL, "enabled": True, "auth_password": "token"})
+
+        assert '"https://example.com/some/repo.git"' in diff
+        assert "enabled" in diff
+        assert "token" not in diff

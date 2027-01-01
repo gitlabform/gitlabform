@@ -4,8 +4,6 @@ from urllib.parse import urlparse
 
 from gitlab.base import RESTObject
 
-MASK = "*****"
-
 _STATUS_ICONS = {
     "finished": "✅",
     "started": "⏳",
@@ -33,24 +31,6 @@ def normalize_mirror_url_for_comparison(url: str) -> str:
         return match.group() + url[match.end() :].rpartition("@")[2]
     clean_netloc = parsed.netloc.split("@")[-1]
     return parsed._replace(netloc=clean_netloc).geturl()
-
-
-def mask_mirror_url_credentials(url: str) -> str:
-    """Replace credentials in a mirror URL with the same masked form that
-    GitLab returns ('*****:*****@host', or '*****@host' when there is only a
-    username), for displaying the URL.
-
-    Everything up to the last '@' counts as credentials, also when they
-    contain characters that should have been percent-encoded.
-    """
-    match = _AUTHORITY_START.match(url)
-    if not match:
-        return url
-    credentials, at, rest = url[match.end() :].rpartition("@")
-    if not at:
-        return url
-    masked = f"{MASK}:{MASK}" if ":" in credentials else MASK
-    return f"{match.group()}{masked}@{rest}"
 
 
 def report_mirror_details(mirror: RESTObject) -> None:

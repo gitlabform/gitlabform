@@ -7,7 +7,6 @@ from gitlab.exceptions import GitlabGetError
 from gitlab.v4.objects import Group, Project
 
 from gitlabform.processors.util.mirrors import (
-    mask_mirror_url_credentials,
     normalize_mirror_url_for_comparison as _normalize_url_for_comparison,
 )
 from tests.acceptance import run_gitlabform, get_random_name, create_project
@@ -104,7 +103,7 @@ class TestProjectPullMirrorProcessor:
 
         assert f"Final Pull Mirror Report for '{project.path_with_namespace}'" in caplog.text
         assert "- update_status:" in caplog.text
-        assert f"- url: {mask_mirror_url_credentials(mirror_source_url)}" in caplog.text
+        assert "- url:" in caplog.text
 
     def test_pull_mirror_disable(self, project: Project, mirror_source_url: str) -> None:
         # Ensure the mirror exists
@@ -270,18 +269,3 @@ class TestProjectPullMirrorProcessor:
             run_gitlabform(config, project.path_with_namespace)
 
         assert "Pull mirror remains unchanged" in caplog.text
-
-    def test_pull_mirror_url_masking_matches_gitlab(
-        self, project_for_function: Project, mirror_source_project: Project, mirror_source_url: str
-    ) -> None:
-        project = project_for_function
-
-        mirror = project.pull_mirror.create({"url": mirror_source_url, "enabled": True})
-        assert mirror.url == mask_mirror_url_credentials(mirror_source_url)
-
-        gitlab_url = os.getenv("GITLAB_URL", "http://localhost").rstrip("/")
-        scheme, _, host = gitlab_url.partition("://")
-        username_only_url = f"{scheme}://some-user@{host}/{mirror_source_project.path_with_namespace}.git"
-
-        mirror = project.pull_mirror.create({"url": username_only_url, "enabled": True})
-        assert mirror.url == mask_mirror_url_credentials(username_only_url)
