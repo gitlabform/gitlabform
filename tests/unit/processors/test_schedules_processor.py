@@ -40,6 +40,15 @@ class TestSchedulesProcessor:
 
         project.pipelineschedules.update.assert_not_called()
 
+    def test_short_tag_ref_needs_no_update(self):
+        project = _update(
+            self.processor,
+            _schedule(ref="refs/tags/v1"),
+            {"ref": "v1", "cron": "0 1 * * *", "variables": {"MODE": {"value": "x"}}},
+        )
+
+        project.pipelineschedules.update.assert_not_called()
+
     def test_full_ref_and_explicit_variable_defaults_need_no_update(self):
         project = _update(
             self.processor,

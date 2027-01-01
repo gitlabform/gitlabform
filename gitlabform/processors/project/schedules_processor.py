@@ -73,7 +73,7 @@ class SchedulesProcessor(AbstractProcessor):
         schedule_description: str,
     ):
         entity_config["cron"] = _replace_extended_cron_pattern(project.id, entity_config["cron"])
-        if self._needs_update(_schedule_comparable(schedule_in_gitlab.asdict(), entity_config), entity_config):
+        if self._needs_update(schedule_in_gitlab.asdict(), entity_config):
             debug("Changing existing pipeline schedule '%s'", schedule_description)
             # In order to edit a Schedule created by someone else we need to take ownership:
             # https://docs.gitlab.com/ee/ci/pipelines/schedules.html#take-ownership
@@ -138,6 +138,39 @@ class SchedulesProcessor(AbstractProcessor):
 
         return schedule_ids_by_description
 
+    def _needs_update(self, entity_in_gitlab: dict, entity_in_configuration: dict):
+        """Normalize GitLab's schedule shape before comparing against the config.
+
+        GitLab stores branch/tag refs as ``refs/heads/<name>`` or
+        ``refs/tags/<name>`` and variables as a list with default fields.
+        """
+        gitlab_comparable = dict(entity_in_gitlab)
+        config_comparable = dict(entity_in_configuration)
+
+        ref = gitlab_comparable.get("ref")
+        config_ref = config_comparable.get("ref")
+        if isinstance(ref, str) and isinstance(config_ref, str) and not config_ref.startswith("refs/"):
+            for prefix in ("refs/heads/", "refs/tags/"):
+                if ref.removeprefix(prefix) == config_ref:
+                    gitlab_comparable["ref"] = config_ref
+                    break
+
+        gitlab_variables = gitlab_comparable.get("variables")
+        config_variables = config_comparable.get("variables")
+        if isinstance(gitlab_variables, list) and isinstance(config_variables, dict):
+            defaults = {"variable_type": "env_var", "raw": False}
+            gitlab_comparable["variables"] = {
+                variable["key"]: {k: v for k, v in variable.items() if k != "key"}
+                for variable in gitlab_variables
+                if variable.get("key")
+            }
+            config_comparable["variables"] = {
+                key: {**defaults, **value} if isinstance(value, dict) else value
+                for key, value in config_variables.items()
+            }
+
+        return super()._needs_update(gitlab_comparable, config_comparable)
+
     @staticmethod
     def _delete_schedules_no_longer_in_config(configured_schedules: Dict, existing_schedules, project: Project) -> None:
         schedule: ProjectPipelineSchedule
@@ -201,50 +234,6 @@ EXTENDED_CRON_PATTERN_ALIASES = {
     "@weekly": "H H * * H",
     "@nightly": "H H(00-06) * * *",
 }
-
-
-def _schedule_comparable(schedule: Dict, config: Dict) -> Dict:
-    """Put the GitLab schedule into the shape the config uses.
-
-    GitLab stores a branch ref as ``refs/heads/<name>`` and variables as a
-    list. The config uses the short name and a dict keyed by variable name.
-    Comparing the raw values makes every run look like a change.
-    """
-    compared = dict(schedule)
-    ref = compared.get("ref")
-    config_ref = config.get("ref")
-    if isinstance(ref, str) and isinstance(config_ref, str) and not config_ref.startswith("refs/"):
-        short_ref = ref.removeprefix("refs/heads/")
-        if short_ref == config_ref:
-            compared["ref"] = config_ref
-
-    config_variables = config.get("variables")
-    gitlab_variables = compared.get("variables")
-    if isinstance(config_variables, dict) and isinstance(gitlab_variables, list):
-        compared["variables"] = _variables_comparable(gitlab_variables, config_variables)
-    return compared
-
-
-def _variables_comparable(variables: List, config_variables: Dict) -> Dict:
-    compared = {}
-    for variable in variables:
-        key = variable.get("key")
-        if not key:
-            continue
-        config_variable = config_variables.get(key, {})
-        if not isinstance(config_variable, dict):
-            config_variable = {}
-        data = {}
-        if "value" in variable:
-            data["value"] = variable["value"]
-        variable_type = variable.get("variable_type")
-        if "variable_type" in config_variable or variable_type not in (None, "env_var"):
-            data["variable_type"] = variable_type
-        raw = variable.get("raw")
-        if "raw" in config_variable or raw:
-            data["raw"] = raw
-        compared[key] = data
-    return compared
 
 
 def _replace_extended_cron_pattern(project_id: int, cron_expression: str) -> str:
