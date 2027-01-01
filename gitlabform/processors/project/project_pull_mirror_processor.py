@@ -158,7 +158,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
             info("Updating pull mirror with latest config")
             try:
                 project.pull_mirror.update(new_data=payload)
-                info("Updated pull mirror")
+                info("Updated pull mirror settings")
 
                 if force_update:
                     info(
