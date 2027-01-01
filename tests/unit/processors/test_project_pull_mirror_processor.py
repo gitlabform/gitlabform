@@ -12,6 +12,8 @@ from gitlabform.processors.util.difference_logger import DifferenceLogger
 MIRROR_URL = "https://user:token@example.com/some/repo.git"
 MASKED_MIRROR_URL = "https://*****:*****@example.com/some/repo.git"
 CLEAN_MIRROR_URL = "https://example.com/some/repo.git"
+# this is what GitLab actually returns when no pull mirror is configured
+NOT_MIRRORED = GitlabGetError("The project is not mirrored", response_code=400)
 
 
 class TestProjectPullMirrorProcessor:
@@ -23,8 +25,7 @@ class TestProjectPullMirrorProcessor:
     def _project(self, existing_mirror: dict | None) -> MagicMock:
         project = MagicMock()
         if existing_mirror is None:
-            # this is what GitLab actually returns when no pull mirror is configured
-            project.pull_mirror.get.side_effect = GitlabGetError("The project is not mirrored", response_code=400)
+            project.pull_mirror.get.side_effect = NOT_MIRRORED
         else:
             mirror = MagicMock()
             mirror.asdict.return_value = existing_mirror
@@ -254,15 +255,51 @@ class TestProjectPullMirrorProcessor:
         project.pull_mirror.start.assert_not_called()
         assert "Skip triggering pull mirror sync, because the pull mirror update failed" in caplog.text
 
-    def test_force_pull_is_not_skipped_when_mirror_is_being_disabled(self):
-        # GitLab rejects the sync of a disabled mirror itself
-        project = self._project(self._existing_mirror())
+    def test_force_pull_skipped_when_mirror_is_being_disabled(self, caplog):
+        mirror = MagicMock()
+        mirror.asdict.return_value = self._existing_mirror()
+        project = self._project(None)
+        # GitLab reports the project as not mirrored once the mirror is disabled
+        project.pull_mirror.get.side_effect = [mirror, NOT_MIRRORED]
         config = {"enabled": False}
 
-        self._process({**config, "force_pull": True})
+        with caplog.at_level("INFO"):
+            self._process({**config, "force_pull": True})
 
         project.pull_mirror.update.assert_called_once_with(new_data=config)
-        project.pull_mirror.start.assert_called_once()
+        project.pull_mirror.start.assert_not_called()
+        assert "Skip triggering pull mirror sync, because the project has no enabled pull mirror" in caplog.text
+
+    def test_force_pull_skipped_when_mirror_is_created_without_enabled(self, caplog):
+        # GitLab leaves such a mirror disabled and keeps reporting the project as not mirrored
+        project = self._project(None)
+        config = {"url": MIRROR_URL}
+
+        with caplog.at_level("INFO"):
+            self._process({**config, "force_pull": True})
+
+        project.pull_mirror.create.assert_called_once_with(config)
+        project.pull_mirror.start.assert_not_called()
+        assert "Skip triggering pull mirror sync, because the project has no enabled pull mirror" in caplog.text
+
+    def test_force_pull_checks_the_mirror_after_the_changes(self):
+        project = self._project(self._existing_mirror(mirror_trigger_builds=False))
+
+        self._process({"mirror_trigger_builds": True, "force_pull": True})
+
+        assert project.pull_mirror.method_calls == [
+            call.get(),
+            call.update(new_data={"mirror_trigger_builds": True}),
+            call.get(),
+            call.start(),
+        ]
+
+    def test_force_pull_alone_fetches_the_mirror_once(self):
+        project = self._project(self._existing_mirror())
+
+        self._process({"force_pull": True})
+
+        assert project.pull_mirror.method_calls == [call.get(), call.start()]
 
     def test_sync_error_is_logged_and_not_raised(self, caplog):
         project = self._project(self._existing_mirror())
@@ -298,7 +335,7 @@ class TestProjectPullMirrorProcessor:
             self._process({"force_pull": True})
 
         project.pull_mirror.start.assert_not_called()
-        assert "Skip triggering pull mirror sync" in caplog.text
+        assert "Skip triggering pull mirror sync, because the project has no enabled pull mirror" in caplog.text
 
     # ------------------------------------------------------------------ delete
 
@@ -404,10 +441,7 @@ class TestProjectPullMirrorProcessor:
         mirror.asdict.return_value = self._existing_mirror()
         project = self._project(None)
         # GitLab reports the project as not mirrored once the mirror is disabled
-        project.pull_mirror.get.side_effect = [
-            mirror,
-            GitlabGetError("The project is not mirrored", response_code=400),
-        ]
+        project.pull_mirror.get.side_effect = [mirror, NOT_MIRRORED]
 
         with caplog.at_level("INFO"):
             self._process({"delete": True, "print_details": True})

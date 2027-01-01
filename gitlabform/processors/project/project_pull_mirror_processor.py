@@ -75,27 +75,18 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         force_update: bool,
         force_pull: bool,
     ) -> None:
-        # nothing to apply and no sync requested, e.g. only print_details is set
-        if not mirror_payload and not force_pull:
-            return
-
-        mirror_in_gitlab: Optional[ProjectPullMirror] = self._get_pull_mirror(project)
-
         failed_action: Optional[str] = None
         if mirror_payload:
+            mirror_in_gitlab: Optional[ProjectPullMirror] = self._get_pull_mirror(project)
             if mirror_in_gitlab:
                 if not self._update_existing_mirror(project, mirror_in_gitlab, mirror_payload, force_update):
                     failed_action = "update"
-            else:
-                mirror_in_gitlab = self._create_new_mirror(project, mirror_payload)
-                if not mirror_in_gitlab:
-                    failed_action = "creation"
+            elif not self._create_new_mirror(project, mirror_payload):
+                failed_action = "creation"
 
         if force_pull:
             if failed_action:
                 info(f"Skip triggering pull mirror sync, because the pull mirror {failed_action} failed")
-            elif not mirror_in_gitlab:
-                info("Skip triggering pull mirror sync, because the project has no pull mirror")
             else:
                 self._sync_pull_mirror(project)
 
@@ -194,6 +185,11 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
             warning(f"Failed to delete pull mirror: {e}")
 
     def _sync_pull_mirror(self, project: Project) -> None:
+        # fetched here, as GitLab only returns a pull mirror that is enabled
+        if not self._get_pull_mirror(project):
+            info("Skip triggering pull mirror sync, because the project has no enabled pull mirror")
+            return
+
         info("Triggering pull mirror sync")
         try:
             project.pull_mirror.start()
