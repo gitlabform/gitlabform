@@ -78,7 +78,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         force_update: bool,
         force_pull: bool,
     ) -> None:
-        # the payload is empty when only GitLabForm-specific keys are set
+        # nothing to apply and no sync requested, e.g. only print_details is set
         if not mirror_payload and not force_pull:
             return
 
