@@ -134,11 +134,11 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
     @staticmethod
     def _null_as_false(existing_mirror: Dict[str, Any], config_payload: Dict[str, Any]) -> Dict[str, Any]:
         # GitLab returns null for boolean settings that were never set
-        result = existing_mirror.copy()
-        for key, value in config_payload.items():
-            if value is False and key in result and result[key] is None:
-                result[key] = False
-        return result
+        mirror_config_in_gitlab = existing_mirror.copy()
+        for key in mirror_config_in_gitlab:
+            if mirror_config_in_gitlab[key] is None and config_payload.get(key) is False:
+                mirror_config_in_gitlab[key] = False
+        return mirror_config_in_gitlab
 
     def _update_existing_mirror(
         self,
