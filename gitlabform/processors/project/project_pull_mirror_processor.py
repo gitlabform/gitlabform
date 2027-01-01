@@ -153,7 +153,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
 
         if should_update:
             if force_update:
-                info("Pull mirror update is being forced via 'force_update' flag.")
+                info("Pull mirror settings update is being forced via 'force_update' flag.")
 
             info("Updating pull mirror with latest config")
             try:
