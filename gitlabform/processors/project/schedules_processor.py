@@ -213,7 +213,7 @@ def _schedule_comparable(schedule: Dict, config: Dict) -> Dict:
     compared = dict(schedule)
     ref = compared.get("ref")
     config_ref = config.get("ref")
-    if isinstance(ref, str) and isinstance(config_ref, str):
+    if isinstance(ref, str) and isinstance(config_ref, str) and not config_ref.startswith("refs/"):
         short_ref = ref.removeprefix("refs/heads/")
         if short_ref == config_ref:
             compared["ref"] = config_ref

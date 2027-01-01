@@ -4,6 +4,8 @@ from gitlabform.processors.project.schedules_processor import SchedulesProcessor
 
 
 def _schedule(ref="refs/heads/main", variables=None):
+    if variables is None:
+        variables = [{"key": "MODE", "value": "x", "variable_type": "env_var", "raw": False}]
     schedule = MagicMock()
     schedule.id = 7
     schedule.asdict.return_value = {
@@ -13,15 +15,14 @@ def _schedule(ref="refs/heads/main", variables=None):
         "cron": "0 1 * * *",
         "cron_timezone": "UTC",
         "active": True,
-        "variables": variables
-        if variables is not None
-        else [{"key": "MODE", "value": "x", "variable_type": "env_var", "raw": False}],
+        "variables": variables,
     }
     return schedule
 
 
 def _update(processor, schedule, config):
     project = MagicMock()
+    project.id = 1
     processor._update_existing_schedule(config, project, schedule, "Nightly build")
     return project
 
@@ -53,9 +54,7 @@ class TestSchedulesProcessor:
         project.pipelineschedules.update.assert_not_called()
 
     def test_file_variable_matches_api_variable(self):
-        schedule = _schedule(
-            variables=[{"key": "MODE", "value": "x", "variable_type": "file", "raw": False}]
-        )
+        schedule = _schedule(variables=[{"key": "MODE", "value": "x", "variable_type": "file", "raw": False}])
         project = _update(
             self.processor,
             schedule,
@@ -69,6 +68,15 @@ class TestSchedulesProcessor:
             self.processor,
             _schedule(),
             {"ref": "develop", "cron": "0 1 * * *", "variables": {"MODE": {"value": "x"}}},
+        )
+
+        project.pipelineschedules.update.assert_called_once()
+
+    def test_fully_qualified_ref_preserves_nested_refs_heads_prefix(self):
+        project = _update(
+            self.processor,
+            _schedule(ref="refs/heads/refs/heads/main"),
+            {"ref": "refs/heads/main", "cron": "0 1 * * *", "variables": {"MODE": {"value": "x"}}},
         )
 
         project.pipelineschedules.update.assert_called_once()
