@@ -183,6 +183,15 @@ class TestProjectPullMirrorProcessor:
 
         project.pull_mirror.update.assert_called_once_with(new_data=config)
 
+    def test_empty_url_is_left_to_gitlab(self):
+        # "url:" without a value parses to None
+        project = self._project(self._existing_mirror())
+        config = {"url": None, "enabled": True}
+
+        self._process(config)
+
+        project.pull_mirror.update.assert_called_once_with(new_data=config)
+
     def test_auth_attributes_are_excluded_from_comparison(self):
         # GitLab never returns auth_user/auth_password, so they must not
         # cause an update on every run
@@ -480,6 +489,12 @@ class TestProjectPullMirrorProcessor:
 
         # the diff is printed, so credentials must not appear in it
         assert desired == {"url": CLEAN_MIRROR_URL, "enabled": True}
+
+    def test_get_desired_state_strips_credentials_with_unencoded_reserved_characters(self):
+        for password in ("pa#ss", "pa/ss", "pa?ss", "pa[ss"):
+            desired = self.processor._get_desired_state({"url": f"https://user:{password}@example.com/some/repo.git"})
+
+            assert desired == {"url": CLEAN_MIRROR_URL}
 
     def test_get_desired_state_for_delete_is_disabling_the_mirror(self):
         assert self.processor._get_desired_state({"url": MIRROR_URL, "delete": True}) == {"enabled": False}

@@ -3,6 +3,7 @@ from unittest.mock import MagicMock
 from gitlabform.processors.util.mirrors import (
     normalize_mirror_url_for_comparison,
     report_mirror_details,
+    strip_mirror_url_credentials,
 )
 
 
@@ -36,6 +37,30 @@ class TestNormalizeMirrorUrlForComparison:
     def test_unparsable_url_without_credentials_is_returned_unchanged(self):
         url = "https://exa[mple.com/repo.git"
         assert normalize_mirror_url_for_comparison(url) == url
+
+
+class TestStripMirrorUrlCredentials:
+    def test_strips_credentials(self):
+        assert strip_mirror_url_credentials("https://user:token@example.com/repo.git") == "https://example.com/repo.git"
+
+    def test_url_without_credentials_is_unchanged(self):
+        assert strip_mirror_url_credentials("https://example.com/repo.git") == "https://example.com/repo.git"
+
+    def test_strips_credentials_with_unencoded_reserved_characters(self):
+        # the result is printed, so it must not keep the password
+        for password in ("pa#ss", "pa/ss", "pa?ss", "pa[ss", "pa@ss"):
+            assert (
+                strip_mirror_url_credentials(f"https://user:{password}@example.com/repo.git")
+                == "https://example.com/repo.git"
+            )
+
+    def test_strips_credentials_with_leading_whitespace(self):
+        assert (
+            strip_mirror_url_credentials(" https://user:pa[ss@example.com/repo.git") == "https://example.com/repo.git"
+        )
+
+    def test_url_without_authority_is_unchanged(self):
+        assert strip_mirror_url_credentials("git@example.com:group/repo.git") == "git@example.com:group/repo.git"
 
 
 class TestReportMirrorDetails:

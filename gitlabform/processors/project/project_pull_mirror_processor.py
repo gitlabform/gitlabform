@@ -8,6 +8,7 @@ from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.mirrors import (
     normalize_mirror_url_for_comparison,
     report_mirror_details,
+    strip_mirror_url_credentials,
 )
 
 GITLABFORM_KEYS = ("delete", "force_update", "force_pull", "print_details")
@@ -109,7 +110,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         comparison_payload: Dict[str, Any] = config_payload.copy()
         comparison_payload.pop("auth_user", None)
         comparison_payload.pop("auth_password", None)
-        if "url" in comparison_payload:
+        if comparison_payload.get("url"):
             comparison_payload["url"] = normalize_mirror_url_for_comparison(comparison_payload["url"])
 
         existing_mirror_dict = existing_mirror.copy()
@@ -216,7 +217,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
             return {}
         current = mirror.asdict()
         # GitLab adds the masked credentials to the URL it returns
-        current["url"] = normalize_mirror_url_for_comparison(current.get("url") or "")
+        current["url"] = strip_mirror_url_credentials(current.get("url") or "")
         return current
 
     def _get_desired_state(self, entity_config: dict) -> dict:
@@ -229,5 +230,5 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         desired.pop("auth_user", None)
         desired.pop("auth_password", None)
         if desired.get("url"):
-            desired["url"] = normalize_mirror_url_for_comparison(desired["url"])
+            desired["url"] = strip_mirror_url_credentials(desired["url"])
         return desired

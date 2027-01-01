@@ -25,12 +25,23 @@ def normalize_mirror_url_for_comparison(url: str) -> str:
         parsed = urlparse(url)
     except ValueError:
         # this value is logged, so it must not keep the credentials
-        match = _AUTHORITY_START.match(url)
-        if not match:
-            return url
-        return match.group() + url[match.end() :].rpartition("@")[2]
+        return strip_mirror_url_credentials(url)
     clean_netloc = parsed.netloc.split("@")[-1]
     return parsed._replace(netloc=clean_netloc).geturl()
+
+
+def strip_mirror_url_credentials(url: str) -> str:
+    """Strip credentials from a mirror URL for printing it.
+
+    Everything up to the last '@' counts as credentials, also when they
+    contain characters that should have been percent-encoded. A URL with an
+    '@' in its path therefore loses more than its credentials.
+    """
+    url = url.strip()
+    match = _AUTHORITY_START.match(url)
+    if not match:
+        return url
+    return match.group() + url[match.end() :].rpartition("@")[2]
 
 
 def report_mirror_details(mirror: RESTObject) -> None:
