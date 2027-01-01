@@ -2,6 +2,33 @@
 
 Some of these changes between major application versions may affect the effective configuration that would be applied if you run the application. Therefore to do the upgrade safely please follow this procedure.
 
+## From 6.\* to 7.\*
+
+### Omitted lists in `merge_requests_approval_rules` are no longer cleared
+
+Before v7, when `users`, `groups` or `protected_branches` (or `user_ids`, `group_ids`, `protected_branch_ids`) was omitted under an existing approval rule, GitLabForm removed all users, groups or branches from that rule.
+
+As of v7 an omitted key means "no change", like in the GitLab API: the rule keeps what it has in GitLab. The lists are only cleared when:
+
+* the key is set to an empty list, or
+* `enforce: true` is set in the `merge_requests_approval_rules` section.
+
+So if you do not use `enforce: true` and you rely on an omitted key to remove the approvers or branches of a rule, set the key to an empty list:
+
+```yaml
+projects_and_groups:
+  group_1/project_1:
+    merge_requests_approval_rules:
+      default: # this is just a label
+        approvals_required: 2
+        name: "Special approvers"
+        groups:
+          - my-group
+        users: [] # removes all users from this rule
+```
+
+Nothing changes for sections that have `enforce: true`.
+
 ## From 5.\* to 6.\*
 
 We have upgraded to new major versions of underlying YAML libraries `ezyaml`, `yamlpath` and `ruamel.yaml`.

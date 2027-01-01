@@ -97,29 +97,40 @@ class TestMergeRequestsApprovalRulesProcessor:
 
         # the API supports updates, so the rule is edited in place instead of recreated
         existing.delete.assert_not_called()
-        project.approvalrules.update.assert_called_once_with(
-            7,
-            {
-                "name": "standard",
-                "approvals_required": 2,
-                "user_ids": [],
-                "group_ids": [],
-                "protected_branch_ids": [],
-            },
-        )
+        project.approvalrules.update.assert_called_once_with(7, {"name": "standard", "approvals_required": 2})
 
-    def test_update_clears_lists_omitted_in_config(self):
-        # GitLab treats omitted user_ids/group_ids/protected_branch_ids as "no change",
-        # so the processor must send empty lists to make removals in config take effect
+    def test_update_leaves_lists_omitted_in_config_alone(self):
+        # like the GitLab API, an omitted user_ids/group_ids/protected_branch_ids means "no change"
+        existing = self._rule(
+            "standard",
+            rule_id=7,
+            users=[{"id": 5, "username": "alice"}],
+            groups=[{"id": 3, "name": "sec"}],
+            protected_branches=[{"id": 42, "name": "main"}],
+        )
+        project = self._project(existing)
+
+        self._process({"default": {"name": "standard", "approvals_required": 2}})
+
+        project.approvalrules.update.assert_called_once_with(7, {"name": "standard", "approvals_required": 2})
+
+    def test_no_update_when_only_lists_omitted_in_config_differ(self):
         existing = self._rule("standard", rule_id=7, users=[{"id": 5, "username": "alice"}])
         project = self._project(existing)
 
         self._process({"default": {"name": "standard", "approvals_required": 1}})
 
-        payload = project.approvalrules.update.call_args[0][1]
-        assert payload["user_ids"] == []
-        assert payload["group_ids"] == []
-        assert payload["protected_branch_ids"] == []
+        project.approvalrules.update.assert_not_called()
+
+    def test_update_clears_explicitly_empty_list(self):
+        existing = self._rule("standard", rule_id=7, users=[{"id": 5, "username": "alice"}])
+        project = self._project(existing)
+
+        self._process({"default": {"name": "standard", "approvals_required": 1, "user_ids": []}})
+
+        project.approvalrules.update.assert_called_once_with(
+            7, {"name": "standard", "approvals_required": 1, "user_ids": []}
+        )
 
     def test_no_churn_when_configured_rule_matches_existing(self):
         existing = self._rule("standard", approvals_required=2, users=[{"id": 5, "username": "alice"}])
@@ -181,6 +192,93 @@ class TestMergeRequestsApprovalRulesProcessor:
         )
 
         assert [name for name, args, kwargs in order.mock_calls] == ["stray_delete", "create"]
+
+    def test_enforce_clears_lists_omitted_in_config(self):
+        # with enforce the config is the complete desired state of the section
+        existing = self._rule(
+            "standard",
+            rule_id=7,
+            users=[{"id": 5, "username": "alice"}],
+            groups=[{"id": 3, "name": "sec"}],
+            protected_branches=[{"id": 42, "name": "main"}],
+        )
+        project = self._project(existing)
+
+        self._process({"enforce": True, "default": {"name": "standard", "approvals_required": 1}})
+
+        project.approvalrules.update.assert_called_once_with(
+            7,
+            {
+                "name": "standard",
+                "approvals_required": 1,
+                "user_ids": [],
+                "group_ids": [],
+                "protected_branch_ids": [],
+            },
+        )
+
+    def test_enforce_keeps_lists_that_are_in_config(self):
+        existing = self._rule("standard", rule_id=7, protected_branches=[{"id": 42, "name": "main"}])
+        project = self._project(existing)
+        project.protectedbranches.list.return_value = [self._branch("main", 42), self._branch("release", 43)]
+
+        self._process(
+            {
+                "enforce": True,
+                "default": {
+                    "name": "standard",
+                    "approvals_required": 1,
+                    "user_ids": [5],
+                    "protected_branches": ["main", "release"],
+                },
+            }
+        )
+
+        project.approvalrules.update.assert_called_once_with(
+            7,
+            {
+                "name": "standard",
+                "approvals_required": 1,
+                "user_ids": [5],
+                "group_ids": [],
+                "protected_branch_ids": [42, 43],
+            },
+        )
+
+    def test_enforce_no_churn_when_omitted_lists_are_already_empty(self):
+        existing = self._rule("standard", rule_id=7)
+        project = self._project(existing)
+
+        self._process({"enforce": True, "default": {"name": "standard", "approvals_required": 1}})
+
+        project.approvalrules.update.assert_not_called()
+
+    def test_enforce_does_not_clear_branches_of_rule_for_all_protected_branches(self):
+        # GitLab ignores the branch list of such a rule, so clearing it would never converge
+        existing = self._rule(
+            "standard",
+            rule_id=7,
+            applies_to_all_protected_branches=True,
+            protected_branches=[{"id": 42, "name": "main"}],
+        )
+        project = self._project(existing)
+
+        self._process(
+            {
+                "enforce": True,
+                "default": {"name": "standard", "approvals_required": 1, "applies_to_all_protected_branches": True},
+            }
+        )
+
+        project.approvalrules.update.assert_not_called()
+
+    def test_enforce_does_not_add_empty_lists_on_create(self):
+        project = self._project()
+        rule_config = {"name": "standard", "approvals_required": 1}
+
+        self._process({"enforce": True, "default": rule_config})
+
+        project.approvalrules.create.assert_called_once_with(rule_config)
 
     def test_duplicate_names_are_rejected_before_any_changes(self):
         # two config entries with the same rule name would reconcile ambiguously,
@@ -315,9 +413,24 @@ class TestMergeRequestsApprovalRulesProcessor:
 
         assert self.processor._needs_update(gitlab_rule, config) is True
 
-    def test_update_when_config_clears_users_but_gitlab_has_users(self):
-        gitlab_rule = self._gitlab_rule(users=[{"id": 5, "username": "alice"}])
+    def test_no_update_when_config_omits_lists_but_gitlab_has_them(self):
+        gitlab_rule = self._gitlab_rule(
+            users=[{"id": 5, "username": "alice"}],
+            groups=[{"id": 3, "name": "sec"}],
+            protected_branches=[{"id": 42, "name": "main"}],
+        )
         config = {"name": "standard", "approvals_required": 1}
+
+        assert self.processor._needs_update(gitlab_rule, config) is False
+
+    @pytest.mark.parametrize("key", ["user_ids", "group_ids", "protected_branch_ids", "protected_branches"])
+    def test_update_when_config_explicitly_empties_a_list(self, key):
+        gitlab_rule = self._gitlab_rule(
+            users=[{"id": 5, "username": "alice"}],
+            groups=[{"id": 3, "name": "sec"}],
+            protected_branches=[{"id": 42, "name": "main"}],
+        )
+        config = {"name": "standard", "approvals_required": 1, key: []}
 
         assert self.processor._needs_update(gitlab_rule, config) is True
 
