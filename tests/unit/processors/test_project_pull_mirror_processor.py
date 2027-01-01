@@ -253,16 +253,16 @@ class TestProjectPullMirrorProcessor:
         project.pull_mirror.create.assert_not_called()
         project.pull_mirror.update.assert_not_called()
 
-    def test_force_pull_skipped_when_update_fails(self, caplog):
-        # syncing after a failed update would pull with the old settings
+    def test_force_pull_triggers_sync_when_update_fails(self, caplog):
+        # the mirror still exists with its old settings, which GitLab pulls anyway
         project = self._project(self._existing_mirror())
         project.pull_mirror.update.side_effect = GitlabUpdateError("400: bad request", response_code=400)
 
         with caplog.at_level("INFO"):
-            self._process({"url": MIRROR_URL, "enabled": False, "force_pull": True})
+            self._process({"url": MIRROR_URL, "mirror_trigger_builds": True, "force_pull": True})
 
-        project.pull_mirror.start.assert_not_called()
-        assert "Skip triggering pull mirror sync, because the pull mirror update failed" in caplog.text
+        project.pull_mirror.start.assert_called_once()
+        assert "Failed to update pull mirror" in caplog.text
 
     def test_force_pull_skipped_when_mirror_is_being_disabled(self, caplog):
         mirror = MagicMock()
@@ -335,7 +335,7 @@ class TestProjectPullMirrorProcessor:
             self._process({"url": MIRROR_URL, "enabled": True, "force_pull": True})
 
         project.pull_mirror.start.assert_not_called()
-        assert "Skip triggering pull mirror sync, because the pull mirror creation failed" in caplog.text
+        assert "Skip triggering pull mirror sync, because the project has no enabled pull mirror" in caplog.text
 
     def test_force_pull_without_mirror_skips_sync(self, caplog):
         project = self._project(None)

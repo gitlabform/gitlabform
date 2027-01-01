@@ -76,20 +76,15 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         force_update: bool,
         force_pull: bool,
     ) -> None:
-        failed_action: Optional[str] = None
         if mirror_payload:
             mirror_in_gitlab: Optional[ProjectPullMirror] = self._get_pull_mirror(project)
             if mirror_in_gitlab:
-                if not self._update_existing_mirror(project, mirror_in_gitlab, mirror_payload, force_update):
-                    failed_action = "update"
-            elif not self._create_new_mirror(project, mirror_payload):
-                failed_action = "creation"
+                self._update_existing_mirror(project, mirror_in_gitlab, mirror_payload, force_update)
+            else:
+                self._create_new_mirror(project, mirror_payload)
 
         if force_pull:
-            if failed_action:
-                info(f"Skip triggering pull mirror sync, because the pull mirror {failed_action} failed")
-            else:
-                self._sync_pull_mirror(project)
+            self._sync_pull_mirror(project)
 
     def _get_pull_mirror(self, project: Project) -> Optional[ProjectPullMirror]:
         try:
@@ -135,9 +130,7 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
         mirror_in_gitlab: ProjectPullMirror,
         payload: Dict[str, Any],
         force_update: bool,
-    ) -> bool:
-        """Returns whether the mirror matches the config: True after a successful
-        or unnecessary update, False when the update failed."""
+    ) -> None:
         should_update: bool = force_update or self._needs_update(mirror_in_gitlab.asdict(), payload)
 
         if should_update:
@@ -156,21 +149,16 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
                     )
             except GitlabUpdateError as e:
                 warning(f"Failed to update pull mirror: {e}")
-                return False
         else:
             info("Pull mirror remains unchanged")
 
-        return True
-
-    def _create_new_mirror(self, project: Project, payload: Dict[str, Any]) -> Optional[ProjectPullMirror]:
+    def _create_new_mirror(self, project: Project, payload: Dict[str, Any]) -> None:
         info("Creating pull mirror")
         try:
-            mirror = project.pull_mirror.create(payload)
+            project.pull_mirror.create(payload)
             info("Created pull mirror")
-            return mirror
         except GitlabCreateError as e:
             warning(f"Failed to create pull mirror: {e}")
-            return None
 
     def _delete_pull_mirror(self, project: Project) -> None:
         if not self._get_pull_mirror(project):
