@@ -60,6 +60,32 @@ as examples of the common pattern: list the existing entities, match them agains
 identifying fields, and apply the changes (add, update or delete, and optionally `enforce`). The order of
 these operations differs per processor, where API constraints demand it.
 
+#### Deleting and removing
+
+GitLabForm follows the GitLab API: what is not in the config is not changed. Nothing is deleted or cleared
+just because it is missing from the config. All processors should handle removals in the same way:
+
+* **An omitted key means "no change".** Do not fill in a default (like an empty list) for a key that the user
+  did not set, neither in the payload that is sent to GitLab nor in the comparison in `_needs_update`. Both have
+  to agree, or the entity is updated on every run or never.
+* **An explicit value is applied as it is.** This includes empty values: `users: []` clears the list, because
+  that is what the GitLab API does with it.
+* **`delete: true` under an entity deletes that single entity.** It is a GitLabForm control key, so it must not
+  be sent to the API and must not count as a difference in `_needs_update`. Deleting an entity that does not
+  exist is not an error.
+* **`enforce: true` makes the config the complete desired state** of the section (or of the list it is set under,
+  like `allowlist` in `job_token_scope`). Only then GitLabForm removes what is in GitLab but not in the config:
+  entities that are not in the config are deleted, and lists that are omitted under a configured entity are
+  cleared. The default is `false`.
+
+Like `delete`, `enforce` is a control key: read it from a copy of the section, because the configuration is
+reused when the processing of a section is retried.
+
+When `enforce` deletes entities, validate the config first (f.e. resolve the names it references), so that a
+mistake in the config fails the section before anything is deleted.
+
+See `MergeRequestsApprovalRules` for an example that implements all of the above.
+
 #### Usage
 
 If you want to **add/change/fix things under an existing config section** then most likely you will need to update 

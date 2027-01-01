@@ -52,6 +52,14 @@ Under each key the contents are as documented at GitLab's [project-level Merge R
 
 ...instead of the built-in keys `user_ids`, `group_ids`, `protected_branch_ids` which require you to provide the internal ids of these entities. 
 
+Like in the GitLab API, a key that is omitted under a rule is not changed. This also applies to the approvers and branches of an existing rule:
+
+* if `users`, `groups` or `protected_branches` (or their `*_ids` variants) is omitted, the rule keeps the users, groups or branches that it has in GitLab,
+* to remove all of them, set the key to an empty list, f.e. `users: []`,
+* with `enforce: true` the config is the complete desired state, so these lists are also cleared when they are omitted under a rule.
+
+To delete a single rule, set `delete: true` under it.
+
 !!! warning
 
     If any of the users or groups is not a member of the project, they cannot be approvers.

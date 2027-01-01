@@ -309,6 +309,64 @@ class TestMergeRequestApprovers:
 
         assert first_found and second_found
 
+    def test__omitted_lists_are_not_changed_without_enforce(
+        self,
+        project_for_function,
+        group_with_one_owner_and_two_developers,
+        make_user,
+    ):
+        user1 = make_user(AccessLevel.DEVELOPER, add_to_project=False)
+        project_for_function.members.create({"user_id": user1.id, "access_level": AccessLevel.DEVELOPER.value})
+
+        config = f"""
+            projects_and_groups:
+              {project_for_function.path_with_namespace}:
+                merge_requests_approval_rules:
+                  standard:
+                    approvals_required: 1
+                    name: "Regular approvers"
+                    users:
+                      - {user1.username}
+                    groups:
+                      - {group_with_one_owner_and_two_developers.full_path}
+            """
+
+        run_gitlabform(config, project_for_function)
+
+        # users and groups are omitted, so they are left as they are
+        config = f"""
+            projects_and_groups:
+              {project_for_function.path_with_namespace}:
+                merge_requests_approval_rules:
+                  standard:
+                    approvals_required: 2
+                    name: "Regular approvers"
+            """
+
+        run_gitlabform(config, project_for_function)
+
+        rule = next(r for r in project_for_function.approvalrules.list() if r.name == "Regular approvers")
+        assert rule.approvals_required == 2
+        assert [user["username"] for user in rule.users] == [user1.username]
+        assert len(rule.groups) == 1
+
+        # an explicitly empty list clears, an omitted one still does not
+        config = f"""
+            projects_and_groups:
+              {project_for_function.path_with_namespace}:
+                merge_requests_approval_rules:
+                  standard:
+                    approvals_required: 2
+                    name: "Regular approvers"
+                    users: []
+            """
+
+        run_gitlabform(config, project_for_function)
+
+        rule = next(r for r in project_for_function.approvalrules.list() if r.name == "Regular approvers")
+        assert len(rule.users) == 0
+        assert len(rule.groups) == 1
+
     def test__add_any_approver_rule(self, project, make_user):
         config = f"""
             projects_and_groups:
