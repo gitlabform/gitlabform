@@ -33,8 +33,9 @@ class ProjectPullMirrorProcessor(AbstractProcessor):
     mirror_branch_regex.
 
     Additionally, the following GitLabForm-specific keys are supported:
-    * delete: (boolean) If true, removes the pull mirror. The API provides no
-      delete, so this disables the mirror, which is how GitLab removes it.
+    * delete: (boolean) If true, removes the pull mirror. GitLab has no
+      separate state for a removed pull mirror, so this sends "enabled: false",
+      but only when the project has a pull mirror.
     * force_update: (boolean) If true, forces an update call even if the config
       looks unchanged (useful for updating credentials, which GitLab masks).
     * force_pull: (boolean) If true, triggers an immediate pull sync.

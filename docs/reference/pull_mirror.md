@@ -21,7 +21,7 @@ projects_and_groups:
 
 !!! note
 
-    GitLab only enables a new pull mirror when `enabled: true` is set. Without it, GitLab stores the settings but does not mirror the project.
+    A new pull mirror only becomes active when `enabled: true` is set. When `enabled` is left out, GitLab does not mirror the project.
 
 ## Authentication and URL formats
 
@@ -49,13 +49,15 @@ The Pull mirroring API only supports password/token based authentication. Pull m
 
 ## Removing a pull mirror
 
+GitLab has no separate state for a removed pull mirror, and the API provides no way to delete one. A pull mirror is either enabled, or the project is reported as not mirrored. Disabling a pull mirror is therefore the same as removing it, and GitLab also removes the stored credentials when it is disabled.
+
 Use the [`delete`](#delete) key to remove a pull mirror.
 
 ## Special configuration keys
 
 ### `delete`
 
-Set this to `true` to remove the pull mirror. The API provides no way to delete a pull mirror configuration, so GitLabForm disables it, which is how GitLab removes pull mirroring. GitLab then also removes the stored credentials. If the project has no pull mirror, nothing is done. All other keys in the section, except [`print_details`](#print_details), are ignored when `delete` is set.
+Set this to `true` to remove the pull mirror. GitLabForm then sends `enabled: false` to GitLab, but only when the project has a pull mirror. If it has none, nothing is done, so the result is the same on every run. All other keys in the section, except [`print_details`](#print_details), are ignored when `delete` is set.
 
 ```yaml
 projects_and_groups:
@@ -66,9 +68,9 @@ projects_and_groups:
 
 !!! note
 
-    After removing, GitLab reports the project as not mirrored at all. To mirror the project again later, apply the full configuration again, including the `url` and credentials.
+    Setting `enabled: false` yourself has the same effect on an existing pull mirror, but GitLab rejects it for a project that never had one. That is why `delete` is the recommended way.
 
-    Setting only `enabled: false` also disables an existing pull mirror, but GitLab rejects it for a project that never had one. Use `delete` to get the same result on every run.
+    To mirror the project again later, apply the full configuration again, including the `url` and credentials.
 
 ### `force_pull`
 
