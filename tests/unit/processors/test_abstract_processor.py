@@ -2,6 +2,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from gitlabform.constants import DIFF_LOG_LEVEL
 from gitlabform.gitlab import PythonGitlab
 from gitlabform.output import EffectiveConfigurationFile
 from gitlabform.processors import AbstractProcessor
@@ -61,16 +62,17 @@ class TestProcess:
 
 
 class TestPrintDiff:
-    def test_logs_not_supported_at_debug_when_current_state_returns_none(self, caplog) -> None:
+    def test_logs_not_supported_at_default_verbosity_when_current_state_returns_none(self, caplog) -> None:
         # Base class implementation of _get_current_state returns None (opt out)
         processor = _make_processor("some_section")
 
-        with caplog.at_level("DEBUG"):
+        # WARNING is the level used when neither --verbose nor --debug is passed
+        with caplog.at_level("WARNING"):
             processor._print_diff("group/project", {"foo": 1}, diff_only_changed=False)
 
         matching = [r for r in caplog.records if "Diffing for section 'some_section'" in r.message]
         assert len(matching) == 1
-        assert matching[0].levelname == "DEBUG"
+        assert matching[0].levelno == DIFF_LOG_LEVEL
 
     def test_desired_state_defaults_to_entity_config_unchanged(self) -> None:
         class CurrentOnlyProcessor(_TestableProcessor):
