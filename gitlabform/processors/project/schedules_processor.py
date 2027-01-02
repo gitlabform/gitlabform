@@ -138,6 +138,39 @@ class SchedulesProcessor(AbstractProcessor):
 
         return schedule_ids_by_description
 
+    def _needs_update(self, entity_in_gitlab: dict, entity_in_configuration: dict):
+        """Normalize GitLab's schedule shape before comparing against the config.
+
+        GitLab stores branch/tag refs as ``refs/heads/<name>`` or
+        ``refs/tags/<name>`` and variables as a list with default fields.
+        """
+        gitlab_comparable = dict(entity_in_gitlab)
+        config_comparable = dict(entity_in_configuration)
+
+        ref = gitlab_comparable.get("ref")
+        config_ref = config_comparable.get("ref")
+        if isinstance(ref, str) and isinstance(config_ref, str) and not config_ref.startswith("refs/"):
+            for prefix in ("refs/heads/", "refs/tags/"):
+                if ref.removeprefix(prefix) == config_ref:
+                    gitlab_comparable["ref"] = config_ref
+                    break
+
+        gitlab_variables = gitlab_comparable.get("variables")
+        config_variables = config_comparable.get("variables")
+        if isinstance(gitlab_variables, list) and isinstance(config_variables, dict):
+            defaults = {"variable_type": "env_var", "raw": False}
+            gitlab_comparable["variables"] = {
+                variable["key"]: {k: v for k, v in variable.items() if k != "key"}
+                for variable in gitlab_variables
+                if variable.get("key")
+            }
+            config_comparable["variables"] = {
+                key: {**defaults, **value} if isinstance(value, dict) else value
+                for key, value in config_variables.items()
+            }
+
+        return super()._needs_update(gitlab_comparable, config_comparable)
+
     @staticmethod
     def _delete_schedules_no_longer_in_config(configured_schedules: Dict, existing_schedules, project: Project) -> None:
         schedule: ProjectPipelineSchedule

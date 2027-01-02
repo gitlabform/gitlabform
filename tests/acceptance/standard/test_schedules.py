@@ -238,6 +238,47 @@ class TestSchedules:
         # Verify logged out "No update"; from which we can infer no API actions invoked
         assert "No update required for pipeline schedule 'Existing schedule'" in caplog.text
 
+    def test__existing_schedule_with_short_ref_and_variable_is_not_modified(self, project_for_function, caplog):
+        caplog.set_level(logging.DEBUG)
+        description = "Schedule with short ref and variable"
+        schedule_config = f"""
+        projects_and_groups:
+          {project_for_function.path_with_namespace}:
+            schedules:
+              "{description}":
+                ref: main
+                cron: "0 * * * *"
+                active: true
+                variables:
+                  var1:
+                    value: value123
+        """
+
+        run_gitlabform(schedule_config, project_for_function)
+
+        first_schedule = self.__find_pipeline_schedule_by_description_and_get_first(project_for_function, description)
+        assert first_schedule is not None
+        assert first_schedule.ref == "refs/heads/main"
+        first_variables = first_schedule.attributes["variables"]
+        assert len(first_variables) == 1
+        assert first_variables[0]["variable_type"] == "env_var"
+        assert first_variables[0]["key"] == "var1"
+        assert first_variables[0]["value"] == "value123"
+
+        caplog.clear()
+        run_gitlabform(schedule_config, project_for_function)
+
+        second_schedule = self.__find_pipeline_schedule_by_description_and_get_first(project_for_function, description)
+        assert second_schedule is not None
+        assert second_schedule.id == first_schedule.id
+        assert second_schedule.ref == "refs/heads/main"
+        assert second_schedule.cron == "0 * * * *"
+        assert second_schedule.active is True
+        assert second_schedule.attributes["variables"] == first_schedule.attributes["variables"]
+
+        assert f"No update required for pipeline schedule '{description}'" in caplog.text
+        assert f"Changing existing pipeline schedule '{description}'" not in caplog.text
+
     def test__apply_existing_schedule_with_variables_to_new_branch(self, project_for_function, branch_for_function):
         existing_schedule = project_for_function.pipelineschedules.create(
             {
