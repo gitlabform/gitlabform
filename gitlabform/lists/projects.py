@@ -42,15 +42,11 @@ class ProjectsProvider(GroupsProvider):
 
         groups = self.get_groups(target)
 
-        if target not in ["ALL", "ALL_DEFINED"]:
-            if len(groups.get_effective()) == 1:
-                projects = self._get_projects(target, groups)
-            else:
-                projects = self._get_single_project(target)
-        else:
-            projects = self._get_projects(target, groups)
+        if target not in ["ALL", "ALL_DEFINED"] and not groups.requested:
+            # the target is not a group, so it may be a single project
+            return self._get_single_project(target)
 
-        return projects
+        return self._get_projects(target, groups)
 
     def _get_single_project(self, target: str) -> Projects:
         projects = Projects()
@@ -130,13 +126,10 @@ class ProjectsProvider(GroupsProvider):
         else:
             # in all other cases, we also need to look for projects in the config
             # that are being transferred to a different namespace
+            effective_groups_lower = {group.lower() for group in groups.get_effective()}
             for project in projects_from_configuration_not_from_groups:
-                # if the target is a group, and the project is not in the group
-                if (
-                    len(groups.get_effective()) == 1
-                    and target != "ALL"
-                    and target.lower() != project.rsplit("/", 1)[0].lower()
-                ):
+                # if the target is a group, and the project is not in one of the effective groups
+                if target != "ALL" and project.rsplit("/", 1)[0].lower() not in effective_groups_lower:
                     debug(
                         "Ignore project '%s', since it's not in target group '%s",
                         project,
