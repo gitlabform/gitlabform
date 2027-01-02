@@ -93,3 +93,7 @@ projects_and_groups:
       archive: false
       transfer_from: group_2/project_1
 ```
+
+!!! note
+
+    When the target is a group, `ALL` or `ALL_DEFINED`, you must run GitLabForm with the `--include-archived-projects` cli parameter for this to work, as by default the app skips the projects to transfer whose source is archived.
