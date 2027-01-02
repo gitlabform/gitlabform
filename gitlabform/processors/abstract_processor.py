@@ -3,8 +3,9 @@ from logging import debug
 from typing import Callable, Optional, Union
 
 import requests
-from logging import info
+from logging import info, log
 
+from gitlabform.constants import DIFF_LOG_LEVEL
 from gitlabform.gitlab import PythonGitlab
 from gitlabform.output import EffectiveConfigurationFile
 from gitlabform.processors.util.decorators import configuration_to_safe_dict
@@ -145,7 +146,10 @@ class AbstractProcessor(ABC):
     def _print_diff(self, project_or_project_and_group: str, entity_config, diff_only_changed: bool):
         current = self._get_current_state(project_or_project_and_group)
         if current is None:
-            info(f"Diffing for section '{self.configuration_name}' is not supported yet")
+            log(
+                DIFF_LOG_LEVEL,
+                f"Diffing for section '{self.configuration_name}' is not supported yet",
+            )
             return
 
         desired = self._get_desired_state(entity_config)
