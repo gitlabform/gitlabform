@@ -222,6 +222,10 @@ class FilesProcessor(AbstractProcessor):
         configuration: dict,
         new_content=None,
     ):
+        # ProjectFile.save() URL-encodes its own file_path, so remember the path from
+        # the configuration for the second attempt below
+        file_path = file_to_operate_on if isinstance(file_to_operate_on, str) else file_to_operate_on.file_path
+
         # perhaps your user permissions are ok to just perform this operation regardless
         # of the branch protection...
 
@@ -230,6 +234,7 @@ class FilesProcessor(AbstractProcessor):
                 project,
                 branch,
                 file_to_operate_on,
+                file_path,
                 operation,
                 configuration,
                 new_content,
@@ -264,6 +269,7 @@ class FilesProcessor(AbstractProcessor):
                         project,
                         branch,
                         file_to_operate_on,
+                        file_path,
                         operation,
                         configuration,
                         new_content,
@@ -284,6 +290,7 @@ class FilesProcessor(AbstractProcessor):
         project: Project,
         branch: RESTObject,
         file_to_operate_on: str | ProjectFile,
+        file_path: str,
         operation: str,
         configuration: dict,
         new_content=None,
@@ -291,9 +298,7 @@ class FilesProcessor(AbstractProcessor):
         if operation == "modify" and isinstance(file_to_operate_on, ProjectFile):
             file_to_operate_on.content = new_content
             file_to_operate_on.save(
-                commit_message=self.get_commit_message_for_file_change(
-                    "change", file_to_operate_on.file_path, configuration
-                ),
+                commit_message=self.get_commit_message_for_file_change("change", file_path, configuration),
                 branch=branch.name,
             )
         elif operation == "add" and isinstance(file_to_operate_on, str):
@@ -302,14 +307,12 @@ class FilesProcessor(AbstractProcessor):
                     "file_path": file_to_operate_on,
                     "branch": branch.name,
                     "content": new_content,
-                    "commit_message": self.get_commit_message_for_file_change("add", file_to_operate_on, configuration),
+                    "commit_message": self.get_commit_message_for_file_change("add", file_path, configuration),
                 }
             )
         elif operation == "delete" and isinstance(file_to_operate_on, ProjectFile):
             file_to_operate_on.delete(
-                commit_message=self.get_commit_message_for_file_change(
-                    "delete", file_to_operate_on.file_path, configuration
-                ),
+                commit_message=self.get_commit_message_for_file_change("delete", file_path, configuration),
                 branch=branch.name,
             )
 
