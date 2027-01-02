@@ -1,12 +1,12 @@
 from logging import debug
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlab.v4.objects.projects import Project
 from gitlab.exceptions import GitlabGetError, GitlabParsingError
 
 
 class ProjectPushRulesProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("project_push_rules", gitlab)
 
     def _process_configuration(self, project_path: str, configuration: dict):

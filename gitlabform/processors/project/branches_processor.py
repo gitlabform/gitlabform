@@ -10,7 +10,7 @@ from gitlab import (
 from gitlab.v4.objects import Project, ProjectProtectedBranch
 
 from gitlabform.constants import EXIT_INVALID_INPUT, EXIT_PROCESSING_ERROR
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlabform.processors.abstract_processor import AbstractProcessor
 from gitlabform.processors.util.branch_protection import BranchProtection
 
@@ -26,7 +26,7 @@ class BranchesProcessor(AbstractProcessor):
     'Raw Parameter Passing' (arbitrary keys in config are sent to the API).
     """
 
-    def __init__(self, gitlab: GitLab, strict: bool):
+    def __init__(self, gitlab: PythonGitlab, strict: bool):
         super().__init__("branches", gitlab)
         self.strict = strict
 
@@ -121,7 +121,7 @@ class BranchesProcessor(AbstractProcessor):
             # for user's on older versions of Gitlab or Community Edition (https://gitlab.com/rluna-gitlab/gitlab-ce/-/work_items/37)
             # We need to unprotect and then reprotect the branch to apply the
             # defined configuration
-            if self.gitlab.is_version_less_than("15.6.0") or (self.gitlab.enterprise == False):
+            if self.gl.is_version_less_than("15.6.0") or (self.gl.enterprise == False):
                 self.process_branch_config_gitlab_under_15_6_0_or_ce(
                     branch_config, branch_name, project, protected_branch
                 )

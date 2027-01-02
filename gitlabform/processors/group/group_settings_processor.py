@@ -2,13 +2,13 @@ import os
 from logging import info, debug, warning
 from typing import Dict
 
-from gitlabform.gitlab import GitLab
+from gitlabform.gitlab import PythonGitlab
 from gitlab.v4.objects.groups import Group
 from gitlabform.processors.abstract_processor import AbstractProcessor
 
 
 class GroupSettingsProcessor(AbstractProcessor):
-    def __init__(self, gitlab: GitLab):
+    def __init__(self, gitlab: PythonGitlab):
         super().__init__("group_settings", gitlab)
 
     def _get_current_state(self, group: str) -> dict:

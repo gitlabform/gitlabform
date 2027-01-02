@@ -1,4 +1,4 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 from gitlab.exceptions import GitlabGetError
@@ -8,8 +8,7 @@ from gitlabform.processors.project.merge_requests_approval_rules import MergeReq
 
 class TestMergeRequestsApprovalRulesProcessor:
     def setup_method(self):
-        with patch("gitlabform.processors.abstract_processor.GitlabWrapper"):
-            self.processor = MergeRequestsApprovalRules(MagicMock())
+        self.processor = MergeRequestsApprovalRules(MagicMock())
         self.gl = MagicMock()
         self.processor.gl = self.gl
 
