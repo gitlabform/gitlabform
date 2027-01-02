@@ -127,6 +127,7 @@ class ProjectsProvider(GroupsProvider):
             # in all other cases, we also need to look for projects in the config
             # that are being transferred to a different namespace
             effective_groups_lower = {group.lower() for group in groups.get_effective()}
+            found_projects = []
             for project in projects_from_configuration_not_from_groups:
                 # if the target is a group, and the project is not in one of the effective groups
                 if target != "ALL" and project.rsplit("/", 1)[0].lower() not in effective_groups_lower:
@@ -139,7 +140,18 @@ class ProjectsProvider(GroupsProvider):
                     if (maybe_projects := self._get_single_project(project)) and len(
                         maybe_projects.get_effective()
                     ) != 0:
-                        projects.add_requested([project])
+                        found_projects.append(project)
+
+            # these projects did not come from the groups, so they were not checked yet
+            # for being archived or scheduled for deletion
+            (
+                archived_found_projects,
+                scheduled_for_deletion_found_projects,
+            ) = self._verify_if_projects_exist_and_get_omitted_projects(found_projects)
+
+            projects.add_requested(found_projects)
+            projects.add_omitted(OmissionReason.ARCHIVED, archived_found_projects)
+            projects.add_omitted(OmissionReason.SCHEDULED_FOR_DELETION, scheduled_for_deletion_found_projects)
 
         # TODO: consider checking for skipped earlier to avoid making requests for projects that will be skipped anyway
         projects.add_omitted(OmissionReason.SKIPPED, self._get_skipped_projects(projects.get_effective()))

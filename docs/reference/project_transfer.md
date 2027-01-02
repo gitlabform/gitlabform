@@ -93,3 +93,7 @@ projects_and_groups:
       archive: false
       transfer_from: group_2/project_1
 ```
+
+!!! note
+
+    If the source project is archived, you must run GitLabForm with the `--include-archived-projects` cli parameter, as by default GitLabForm skips projects that are archived. This does not apply when the target is the project itself.

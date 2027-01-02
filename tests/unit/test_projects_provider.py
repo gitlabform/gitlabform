@@ -423,6 +423,68 @@ class TestGetProjects:
         assert projects.get_effective() == ["group/project1"]
         gitlab_mock.get_projects.assert_not_called()
 
+    @pytest.mark.parametrize("target", ["new_group", "ALL"])
+    def test__transfer_destination_with_archived_source__is_omitted(self, gitlab_mock, configuration_mock, target):
+        gitlab_mock.get_projects.return_value = []
+        gitlab_mock.get_project_by_path_cached.side_effect = lambda path: self._transfer_lookup(
+            path, project_object("old_group/project1", archived=True)
+        )
+        self._configure_transfer(configuration_mock)
+
+        provider = make_provider(gitlab_mock, configuration_mock, include_archived=False)
+
+        projects = provider._get_projects(target, self._make_groups(["new_group"]))
+
+        assert projects.get_effective() == []
+        assert projects.get_omitted(OmissionReason.ARCHIVED) == ["new_group/project1"]
+
+    def test__transfer_destination_with_source_scheduled_for_deletion__is_omitted(
+        self, gitlab_mock, configuration_mock
+    ):
+        gitlab_mock.get_projects.return_value = []
+        gitlab_mock.get_project_by_path_cached.side_effect = lambda path: self._transfer_lookup(
+            path, project_object("old_group/project1", marked_for_deletion_on="2026-04-15")
+        )
+        self._configure_transfer(configuration_mock)
+
+        provider = make_provider(gitlab_mock, configuration_mock, include_scheduled_for_deletion=False)
+
+        projects = provider._get_projects("new_group", self._make_groups(["new_group"]))
+
+        assert projects.get_effective() == []
+        assert projects.get_omitted(OmissionReason.SCHEDULED_FOR_DELETION) == ["new_group/project1"]
+
+    def test__transfer_destination_with_archived_source__is_kept_when_archived_are_included(
+        self, gitlab_mock, configuration_mock
+    ):
+        gitlab_mock.get_projects.return_value = []
+        gitlab_mock.get_project_by_path_cached.side_effect = lambda path: self._transfer_lookup(
+            path, project_object("old_group/project1", archived=True)
+        )
+        self._configure_transfer(configuration_mock)
+
+        provider = make_provider(gitlab_mock, configuration_mock, include_archived=True)
+
+        projects = provider._get_projects("new_group", self._make_groups(["new_group"]))
+
+        assert projects.get_effective() == ["new_group/project1"]
+
+    @staticmethod
+    def _transfer_lookup(path, source):
+        if path == "new_group/project1":
+            raise GitlabGetError("not found at target path", response_code=404)
+        return source
+
+    @staticmethod
+    def _configure_transfer(configuration_mock):
+        configuration_mock.get_projects.return_value = ["new_group/project1"]
+        configuration_mock.is_project_skipped.return_value = False
+        configuration_mock.config = {
+            "projects_and_groups": {
+                "new_group/project1": {"project": {"transfer_from": "old_group/project1"}},
+            }
+        }
+
 
 class TestGetProjectTransferSourceFromConfig:
     def test__empty_projects_and_groups__returns_none(self, gitlab_mock):
