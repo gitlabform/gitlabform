@@ -224,3 +224,30 @@ def test__config__with_access_level_names__invalid_name():
         transformer.transform(configuration)
 
     assert e.value.code == EXIT_INVALID_INPUT
+
+
+def test__config__with_access_level_names__group_protected_environments():
+    config_yaml = f"""
+    projects_and_groups:
+      foobar/*:
+        group_protected_environments:
+          production:
+            deploy_access_levels:
+              - access_level: maintainer
+    """
+    configuration = Configuration(config_string=config_yaml)
+
+    transformer = AccessLevelsTransformer()
+    transformer.transform(configuration)
+
+    config_with_numbers = f"""
+    projects_and_groups:
+      foobar/*:
+        group_protected_environments:
+          production:
+            deploy_access_levels:
+              - access_level: 40
+    """
+    configuration_with_numbers = Configuration(config_string=config_with_numbers)
+
+    assert configuration.config == configuration_with_numbers.config

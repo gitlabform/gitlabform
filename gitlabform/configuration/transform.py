@@ -74,18 +74,20 @@ class UserTransformer(ConfigurationTransformer):
         log = ConsolePrinter(logging_args)
         processor = Processor(log, configuration.config)
         info("Getting user ids for users defined in protect_environments config")
-        try:
-            for node_coordinate in processor.get_nodes(
-                "projects_and_groups.*.protected_environments.*.deploy_access_levels.user",
-                mustexist=True,
-            ):
-                user = node_coordinate.parent.pop("user")
+        for section_name in ("protected_environments", "group_protected_environments"):
+            for access_path in ("deploy_access_levels", "approval_rules"):
+                try:
+                    for node_coordinate in processor.get_nodes(
+                        f"projects_and_groups.*.{section_name}.*.{access_path}.user",
+                        mustexist=True,
+                    ):
+                        user = node_coordinate.parent.pop("user")
 
-                node_coordinate.parent["user_id"] = self.gitlab.get_user_id(user)
-        except YAMLPathException as e:
-            # this just means that we haven't found any keys in YAML
-            # under the given path
-            pass
+                        node_coordinate.parent["user_id"] = self.gitlab.get_user_id(user)
+                except YAMLPathException as e:
+                    # this just means that we haven't found any keys in YAML
+                    # under the given path
+                    pass
 
         info("Getting user ids for users defined in merge_requests_approval_rules config")
         try:
@@ -113,18 +115,19 @@ class GroupTransformer(ConfigurationTransformer):
         logging_args = SimpleNamespace(quiet=False, verbose=False, debug=False)
         processor = Processor(ConsolePrinter(logging_args), configuration.config)
 
-        try:
-            for node_coordinate in processor.get_nodes(
-                "projects_and_groups.*.protected_environments.*.deploy_access_levels.group",
-                mustexist=True,
-            ):
-                group = node_coordinate.parent.pop("group")
-                node_coordinate.parent["group_id"] = self.gitlab.get_group_id(group)
-
-        except YAMLPathException as e:
-            # this just means that we haven't found any keys in YAML
-            # under the given path
-            pass
+        for section_name in ("protected_environments", "group_protected_environments"):
+            for access_path in ("deploy_access_levels", "approval_rules"):
+                try:
+                    for node_coordinate in processor.get_nodes(
+                        f"projects_and_groups.*.{section_name}.*.{access_path}.group",
+                        mustexist=True,
+                    ):
+                        group = node_coordinate.parent.pop("group")
+                        node_coordinate.parent["group_id"] = self.gitlab.get_group_id(group)
+                except YAMLPathException as e:
+                    # this just means that we haven't found any keys in YAML
+                    # under the given path
+                    pass
 
         try:
             for node_coordinate in processor.get_nodes(
@@ -163,19 +166,20 @@ class ImplicitNameTransformer(ConfigurationTransformer):
         logging_args = SimpleNamespace(quiet=False, verbose=False, debug=False)
         processor = Processor(ConsolePrinter(logging_args), configuration.config)
 
-        try:
-            for node_coordinate in processor.get_nodes(
-                "projects_and_groups.*.protected_environments.*",
-                mustexist=True,
-            ):
-                if type(node_coordinate.node) not in [CommentedMap, dict]:
-                    continue
+        for section_name in ("protected_environments", "group_protected_environments"):
+            try:
+                for node_coordinate in processor.get_nodes(
+                    f"projects_and_groups.*.{section_name}.*",
+                    mustexist=True,
+                ):
+                    if type(node_coordinate.node) not in [CommentedMap, dict]:
+                        continue
 
-                node_coordinate.parent[node_coordinate.parentref]["name"] = node_coordinate.parentref
-        except YAMLPathException:
-            # this just means that we haven't found any keys in YAML
-            # under the given path
-            pass
+                    node_coordinate.parent[node_coordinate.parentref]["name"] = node_coordinate.parentref
+            except YAMLPathException:
+                # this just means that we haven't found any keys in YAML
+                # under the given path
+                pass
 
 
 class AccessLevelsTransformer(ConfigurationTransformer):
