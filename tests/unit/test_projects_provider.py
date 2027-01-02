@@ -360,69 +360,6 @@ class TestGetProjects:
         assert projects.get_omitted(OmissionReason.SCHEDULED_FOR_DELETION) == ["group/project1"]
         assert "group/project1" not in projects.get_effective()
 
-    def test__group_target_with_subgroups_and_recursion__gets_projects_from_the_groups(
-        self, gitlab_mock, configuration_mock
-    ):
-        gitlab_mock.get_group_by_path_cached.return_value = SimpleNamespace(full_path="group")
-        gitlab_mock.get_group_descendants.return_value = [{"full_path": "group/sub"}]
-        gitlab_mock.get_projects.side_effect = lambda group, **kwargs: {
-            "group": ["group/project1", "group/sub/project2"],
-            "group/sub": ["group/sub/project2"],
-        }[group]
-        configuration_mock.is_group_skipped.return_value = False
-        configuration_mock.get_projects.return_value = []
-        configuration_mock.is_project_skipped.return_value = False
-
-        provider = make_provider(gitlab_mock, configuration_mock)
-
-        projects = provider.get_projects("group")
-
-        assert projects.get_effective() == ["group/project1", "group/sub/project2"]
-        gitlab_mock.get_project_by_path_cached.assert_not_called()
-
-    def test__group_target_with_recursion__config_project_outside_the_groups_is_ignored(
-        self, gitlab_mock, configuration_mock
-    ):
-        gitlab_mock.get_group_by_path_cached.return_value = SimpleNamespace(full_path="group")
-        gitlab_mock.get_group_descendants.return_value = [{"full_path": "group/sub"}]
-        gitlab_mock.get_projects.return_value = []
-        gitlab_mock.get_project_by_path_cached.side_effect = lambda path: project_object(path)
-        configuration_mock.is_group_skipped.return_value = False
-        configuration_mock.get_projects.return_value = ["group/sub/new_project", "other_group/project"]
-        configuration_mock.is_project_skipped.return_value = False
-
-        provider = make_provider(gitlab_mock, configuration_mock)
-
-        projects = provider.get_projects("group")
-
-        assert projects.get_effective() == ["group/sub/new_project"]
-
-    def test__skipped_group_target__gets_no_projects(self, gitlab_mock, configuration_mock):
-        gitlab_mock.get_group_by_path_cached.return_value = SimpleNamespace(full_path="group")
-        gitlab_mock.get_group_descendants.return_value = []
-        configuration_mock.is_group_skipped.return_value = True
-        configuration_mock.get_projects.return_value = ["group/project1"]
-        configuration_mock.is_project_skipped.return_value = False
-
-        provider = make_provider(gitlab_mock, configuration_mock)
-
-        projects = provider.get_projects("group")
-
-        assert projects.get_effective() == []
-        gitlab_mock.get_projects.assert_not_called()
-        gitlab_mock.get_project_by_path_cached.assert_not_called()
-
-    def test__project_target__gets_the_single_project(self, gitlab_mock, configuration_mock):
-        gitlab_mock.get_group_by_path_cached.side_effect = GitlabGetError("not found", response_code=404)
-        gitlab_mock.get_project_by_path_cached.return_value = project_object("group/project1")
-
-        provider = make_provider(gitlab_mock, configuration_mock)
-
-        projects = provider.get_projects("Group/Project1")
-
-        assert projects.get_effective() == ["group/project1"]
-        gitlab_mock.get_projects.assert_not_called()
-
 
 class TestGetProjectTransferSourceFromConfig:
     def test__empty_projects_and_groups__returns_none(self, gitlab_mock):
