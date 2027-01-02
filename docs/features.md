@@ -11,6 +11,7 @@ GitLabForm enables you to manage the [(GitLab's) Application Settings](reference
     * [Members using LDAP Group Links](reference/group_ldap_links.md) (**GitLab Premium (paid) only**)
     * [Members using SAML Group Links](reference/group_saml_links.md) (**GitLab Premium (paid) only**)
     * [Merge Requests group-level approval settings](reference/merge_requests.md#group-configuration) (**GitLab Premium (paid) only**)
+    * [Protected environments](reference/protected_environments.md#group-level-protected-environments) (**GitLab Premium (paid) only**)
     * [Settings](reference/settings.md#group-settings)
 
 * Project:
